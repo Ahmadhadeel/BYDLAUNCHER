@@ -75,22 +75,49 @@ class RedDialView(context: Context, private val isRpm: Boolean) : View(context) 
     }
 }
 class Road3DView(context: Context) : View(context) {
-    var speedKmh = 0; var curveOffset = 0f; var isGuarding = false
+    var speedKmh = 0
+    var curveOffset = 0f
+    var isGuarding = false
+    var onPartClicked: ((String) -> Unit)? = null
     var carBitmap: Bitmap? = null
-        set(v) { field = v; invalidate() }
+        set(v) { field = v?.let { removeBackground(it) }; invalidate() }
+
     private var roadPhase = 0f
+    private var lastCarRect = RectF()
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val animHandler = Handler(Looper.getMainLooper())
 
     init {
         animHandler.post(object : Runnable {
             override fun run() {
-                val step = if (speedKmh > 0) (speedKmh * 0.004f).coerceIn(0.015f, 0.14f) else 0.008f
-                roadPhase = (roadPhase + step) % 1f
-                invalidate()
+                if (speedKmh > 0) {
+                    val step = (speedKmh * 0.0045f).coerceIn(0.015f, 0.16f)
+                    roadPhase = (roadPhase + step) % 1f
+                    invalidate()
+                }
                 animHandler.postDelayed(this, 30)
             }
         })
+    }
+
+    // إزالة الخلفية الرمادية أو البيضاء تلقائياً لتندمج السيارة مع الطريق
+    private fun removeBackground(src: Bitmap): Bitmap {
+        val w = src.width; val h = src.height
+        val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val pixels = IntArray(w * h)
+        src.getPixels(pixels, 0, w, 0, 0, w, h)
+        val corner = pixels[0]
+        val cR = Color.red(corner); val cG = Color.green(corner); val cB = Color.blue(corner)
+        for (i in pixels.indices) {
+            val p = pixels[i]
+            val r = Color.red(p); val g = Color.green(p); val b = Color.blue(p)
+            val diff = Math.abs(r - cR) + Math.abs(g - cG) + Math.abs(b - cB)
+            if (diff < 65 || (r > 210 && g > 210 && b > 210)) {
+                pixels[i] = Color.TRANSPARENT
+            }
+        }
+        out.setPixels(pixels, 0, w, 0, 0, w, h)
+        return out
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -113,6 +140,7 @@ class Road3DView(context: Context) : View(context) {
         canvas.drawPath(Path().apply { moveTo(w * 0.04f, h); quadTo(w * 0.25f, h * 0.65f, vanishX - w * 0.08f, horizonY) }, paint)
         canvas.drawPath(Path().apply { moveTo(w * 0.96f, h); quadTo(w * 0.75f, h * 0.65f, vanishX + w * 0.08f, horizonY) }, paint)
 
+        // خطوط الشارع تتوقف تماماً عندما تكون السرعة 0
         paint.style = Paint.Style.FILL; paint.color = Color.parseColor("#F8FAFC")
         for (i in 0..5) {
             val t = ((i + roadPhase) / 6f); val p1 = t * t; val p2 = ((t + 0.08f).coerceAtMost(1f)).let { it * it }
@@ -122,25 +150,42 @@ class Road3DView(context: Context) : View(context) {
             canvas.drawPath(Path().apply { moveTo(cx1 - hw1, y1); lineTo(cx1 + hw1, y1); lineTo(cx2 + hw2, y2); lineTo(cx2 - hw2, y2); close() }, paint)
         }
 
-        val cx = w * 0.5f; val baseY = h * 0.84f
-        // ظل واقعي تحت السيارة الحقيقية
-        paint.style = Paint.Style.FILL; paint.color = Color.argb(210, 0, 0, 0)
-        canvas.drawOval(RectF(cx - w * 0.34f, baseY - h * 0.04f, cx + w * 0.34f, baseY + h * 0.07f), paint)
+        val cx = w * 0.5f; val baseY = h * 0.85f
+        // ظل أرضي واقعي تحت الإطارات
+        paint.style = Paint.Style.FILL; paint.color = Color.argb(220, 0, 0, 0)
+        canvas.drawOval(RectF(cx - w * 0.36f, baseY - h * 0.05f, cx + w * 0.36f, baseY + h * 0.06f), paint)
 
-        // رسم صورة السيارة الحقيقية الواقعية
         val bmp = carBitmap
         if (bmp != null) {
-            val targetW = w * 0.76f
+            val targetW = w * 0.84f
             val targetH = targetW * (bmp.height.toFloat() / bmp.width.toFloat())
             val bounce = if (speedKmh > 0) sin(roadPhase * Math.PI * 2).toFloat() * 3f else 0f
-            val dst = RectF(cx - targetW / 2f, baseY - targetH + bounce, cx + targetW / 2f, baseY + bounce)
-            canvas.drawBitmap(bmp, null, dst, paint)
-        } else {
-            paint.color = Color.parseColor("#FCA5A5"); paint.textSize = 26f; paint.textAlign = Paint.Align.CENTER
-            canvas.drawText("جاري تحميل صورة السيارة...", cx, h * 0.65f, paint)
+            lastCarRect.set(cx - targetW / 2f, baseY - targetH + bounce, cx + targetW / 2f, baseY + bounce)
+            canvas.drawBitmap(bmp, null, lastCarRect, paint)
+
+            // مؤشرات لمس تفاعلية خفيفة (نوافذ / أبواب / إضاءة)
+            paint.color = Color.parseColor("#EF4444")
+            canvas.drawCircle(cx, lastCarRect.top + targetH * 0.32f, 8f, paint) // نقطة النوافذ
+            canvas.drawCircle(cx + targetW * 0.14f, lastCarRect.top + targetH * 0.55f, 8f, paint) // نقطة الأبواب
+            canvas.drawCircle(cx - targetW * 0.25f, lastCarRect.top + targetH * 0.58f, 8f, paint) // نقطة المصابيح
         }
     }
+
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        if (event.action == MotionEvent.ACTION_DOWN && lastCarRect.contains(event.x, event.y)) {
+            val relY = (event.y - lastCarRect.top) / lastCarRect.height()
+            val relX = (event.x - lastCarRect.left) / lastCarRect.width()
+            when {
+                relY < 0.45f -> onPartClicked?.invoke("WINDOWS")
+                relX < 0.38f -> onPartClicked?.invoke("LIGHTS")
+                else -> onPartClicked?.invoke("DOORS")
+            }
+            return true
+        }
+        return super.onTouchEvent(event)
+    }
 }
+
 class MainActivity : Activity(), LocationListener {
     private lateinit var speedDial: RedDialView
     private lateinit var rpmDial: RedDialView
@@ -191,7 +236,10 @@ class MainActivity : Activity(), LocationListener {
         val cockpit = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f) }
         speedDial = RedDialView(this, false).apply { layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.30f) }
         val centerBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.40f) }
-        road3D = Road3DView(this).apply { layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f) }
+                road3D = Road3DView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
+            onPartClicked = { part -> showCarPartMenu(part) }
+        }
         statusText = TextView(this).apply { text = "● السحابة: متصل ومؤمّن"; textSize = 13f; setTextColor(Color.parseColor("#EF4444")); gravity = Gravity.CENTER; setPadding(4, 6, 4, 8) }
         centerBox.addView(road3D); centerBox.addView(statusText)
         rpmDial = RedDialView(this, true).apply { value = 0.8f; layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.30f) }
@@ -208,6 +256,21 @@ class MainActivity : Activity(), LocationListener {
         try {
             assets.open("cars/$imgUrl").use { road3D.carBitmap = BitmapFactory.decodeStream(it) }
         } catch (e: Exception) { road3D.carBitmap = null }
+    }
+
+
+    private fun showCarPartMenu(part: String) {
+        val (title, options) = when (part) {
+            "WINDOWS" -> "🪟 التحكم بالنوافذ" to arrayOf("فتح النوافذ بالكامل", "إغلاق النوافذ بالكامل", "تهوية جزئية (15%)")
+            "LIGHTS" -> "💡 الإضاءة والتكييف" to arrayOf("تشغيل المصابيح الأمامية", "إطفاء المصابيح", "تشغيل التكييف المسبق ❄️")
+            else -> "🚪 التحكم بالأبواب" to arrayOf("قفل جميع الأبواب 🔒", "فتح قفل الأبواب 🔓", "فتح الصندوق الخلفي")
+        }
+        AlertDialog.Builder(this).setTitle(title).setItems(options) { _, which ->
+            val chosen = options[which]
+            statusText.text = "● تم تنفيذ: $chosen"
+            tts?.speak(chosen, TextToSpeech.QUEUE_FLUSH, null, null)
+            sendBroadcast(Intent("com.byd.action.CONTROL").putExtra("cmd", chosen))
+        }.show()
     }
 
     private fun showCarSelector() {
