@@ -1,7 +1,7 @@
 package com.byd.launcher
 
 import android.Manifest
-import android.app.Activity
+import androidx.activity.ComponentActivity
 import android.app.AlertDialog
 import android.content.Context
 import android.content.Intent
@@ -69,7 +69,7 @@ class RedDialView(context: Context, private val isRpm: Boolean) : View(context) 
         canvas.drawText(if (isRpm) "RPM x1000" else "KM/H", cx, cy + size * 0.18f, textPaint)
     }
 }
-class MainActivity : Activity(), LocationListener {
+class MainActivity : ComponentActivity(), LocationListener {
     private lateinit var speedDial: RedDialView
     private lateinit var rpmDial: RedDialView
     private lateinit var sceneView: SceneView
@@ -98,7 +98,7 @@ class MainActivity : Activity(), LocationListener {
         speedDial = RedDialView(this, false).apply { layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.28f) }
 
         val centerBox = RelativeLayout(this).apply { layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.44f) }
-        sceneView = SceneView(this).apply {
+        sceneView = SceneView(this, sharedLifecycle = lifecycle).apply {
             layoutParams = RelativeLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
             setBackgroundColor(Color.parseColor("#050508"))
         }
