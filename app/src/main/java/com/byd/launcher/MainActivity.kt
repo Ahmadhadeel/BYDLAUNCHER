@@ -32,7 +32,7 @@ import java.util.*
 import kotlin.concurrent.thread
 
 class MainActivity : Activity(), LocationListener {
-    private lateinit var speedText: TextView
+    private lateinit var gaugeView: GaugeView
     private lateinit var clockText: TextView
     private lateinit var dateText: TextView
     private lateinit var weatherText: TextView
@@ -57,14 +57,11 @@ class MainActivity : Activity(), LocationListener {
         weatherText = TextView(this).apply { text = "🌤️ إربد"; textSize = 18f; setTextColor(Color.parseColor("#38BDF8")); typeface = Typeface.DEFAULT_BOLD; background = createCard("#0F172A", "#1E293B"); setPadding(14, 8, 14, 8) }
         topRow.addView(clockText); topRow.addView(weatherText)
         dateText = TextView(this).apply { textSize = 14f; setTextColor(Color.parseColor("#94A3B8")); gravity = Gravity.CENTER; setPadding(0, 4, 0, 14) }
-        val speedBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; background = createCard("#0F172A", "#06B6D4"); setPadding(16, 16, 16, 16); layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT) }
-        speedText = TextView(this).apply { text = "0"; textSize = 64f; setTextColor(Color.parseColor("#22D3EE")); typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER }
-        val unitText = TextView(this).apply { text = "KM/H"; textSize = 13f; setTextColor(Color.parseColor("#64748B")); typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER }
-        speedBox.addView(speedText); speedBox.addView(unitText)
+        gaugeView = GaugeView(this).apply { layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f) }
         val mediaBox = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; background = createCard("#0F172A", "#334155"); setPadding(10, 10, 10, 10); layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(0, 14, 0, 10) } }
         mediaBox.addView(createMediaBtn("⏮️", KeyEvent.KEYCODE_MEDIA_PREVIOUS)); mediaBox.addView(createMediaBtn("⏯️", KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)); mediaBox.addView(createMediaBtn("⏭️", KeyEvent.KEYCODE_MEDIA_NEXT))
         statusText = TextView(this).apply { text = "● السحابة: جاري الاتصال..."; textSize = 13f; setTextColor(Color.parseColor("#F59E0B")); gravity = Gravity.CENTER }
-        leftPanel.addView(topRow); leftPanel.addView(dateText); leftPanel.addView(speedBox); leftPanel.addView(mediaBox); leftPanel.addView(statusText)
+        leftPanel.addView(topRow); leftPanel.addView(dateText); leftPanel.addView(gaugeView); leftPanel.addView(mediaBox); leftPanel.addView(statusText)
         val rightPanel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = createCard("#111827", "#1E293B"); setPadding(20, 18, 20, 18); layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.62f) }
         val dockRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; setPadding(0, 0, 0, 14) }
         dockRow.addView(createQuickBtn("🗺️ الخرائط", "#0284C7") { packageManager.getLaunchIntentForPackage("com.google.android.apps.maps")?.let { startActivity(it) } })
@@ -118,7 +115,7 @@ class MainActivity : Activity(), LocationListener {
             lm.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 1000L, 0f, this)
         } catch (e: Exception) {}
     }
-    override fun onLocationChanged(loc: Location) { currentSpeed = (loc.speed * 3.6).toInt(); lastLat = loc.latitude; lastLng = loc.longitude; speedText.text = currentSpeed.toString(); fetchWeather() }
+    override fun onLocationChanged(loc: Location) { currentSpeed = (loc.speed * 3.6).toInt(); lastLat = loc.latitude; lastLng = loc.longitude; gaugeView.speed = currentSpeed; gaugeView.rpm = if (currentSpeed == 0) 0.8f else (1.2f + (currentSpeed % 45) * 0.12f).coerceAtMost(7.5f); fetchWeather() }
     private fun fetchWeather() {
         if (weatherFetched || lastLat == 0.0) return
         weatherFetched = true
