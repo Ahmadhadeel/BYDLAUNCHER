@@ -60,8 +60,8 @@
           if(coords !== lastCoords) {
             lastCoords = coords;
             const b = 0.005;
-            document.getElementById("mapFrame").src = `https://openstreetmap.org{d.lng-b},${d.lat-b},${d.lng+b},${d.lat+b}&layer=mapnik&marker=${d.lat},${d.lng}`;
-            document.getElementById("gmapsLink").href = `https://google.com{d.lat},${d.lng}`;
+            document.getElementById("mapFrame").src = `https://www.openstreetmap.org/export/embed.html?bbox=${d.lng-b},${d.lat-b},${d.lng+b},${d.lat+b}&layer=mapnik&marker=${d.lat},${d.lng}`;
+            document.getElementById("gmapsLink").href = `https://https://google.com/maps?q=${d.lat},${d.lng}`;
           }
         }
       }
