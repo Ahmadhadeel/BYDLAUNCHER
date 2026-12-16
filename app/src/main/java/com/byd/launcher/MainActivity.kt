@@ -76,7 +76,7 @@ class RedDialView(context: Context, private val isRpm: Boolean) : View(context) 
 }
 class Road3DView(context: Context) : View(context) {
     var speedKmh = 0; var curveOffset = 0f; var isGuarding = false
-    var modelKey = "SONG_PLUS"
+    var carBitmap: Bitmap? = null
         set(v) { field = v; invalidate() }
     private var roadPhase = 0f
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -98,8 +98,9 @@ class Road3DView(context: Context) : View(context) {
         val w = width.toFloat(); val h = height.toFloat()
         if (w <= 0 || h <= 0) return
 
-        val horizonY = h * 0.32f; val vanishX = (w * 0.5f) + curveOffset
+        val horizonY = h * 0.34f; val vanishX = (w * 0.5f) + curveOffset
 
+        // الطريق ثلاثي الأبعاد
         val roadPath = Path().apply {
             moveTo(w * 0.04f, h); quadTo(w * 0.25f, h * 0.65f, vanishX - w * 0.08f, horizonY)
             lineTo(vanishX + w * 0.08f, horizonY); quadTo(w * 0.75f, h * 0.65f, w * 0.96f, h); close()
@@ -121,113 +122,23 @@ class Road3DView(context: Context) : View(context) {
             canvas.drawPath(Path().apply { moveTo(cx1 - hw1, y1); lineTo(cx1 + hw1, y1); lineTo(cx2 + hw2, y2); lineTo(cx2 - hw2, y2); close() }, paint)
         }
 
-        drawRealBydModel(canvas, w, h)
-    }
+        val cx = w * 0.5f; val baseY = h * 0.84f
+        // ظل واقعي تحت السيارة الحقيقية
+        paint.style = Paint.Style.FILL; paint.color = Color.argb(210, 0, 0, 0)
+        canvas.drawOval(RectF(cx - w * 0.34f, baseY - h * 0.04f, cx + w * 0.34f, baseY + h * 0.07f), paint)
 
-    private fun drawRealBydModel(canvas: Canvas, w: Float, h: Float) {
-        val cx = w * 0.5f; val baseY = h * 0.82f
-        val ledColor = if (isGuarding) Color.parseColor("#FACC15") else Color.parseColor("#FF1E1E")
-
-        paint.style = Paint.Style.FILL; paint.color = Color.argb(200, 0, 0, 0)
-        canvas.drawOval(RectF(cx - w * 0.28f, baseY - h * 0.02f, cx + w * 0.28f, baseY + h * 0.08f), paint)
-
-        when (modelKey) {
-            "SEAL", "SEAL_GT", "QIN_L" -> {
-                drawWheels(canvas, w, cx, baseY, w * 0.25f, h * 0.08f)
-                val body = Path().apply {
-                    moveTo(cx - w * 0.26f, baseY + h * 0.02f); lineTo(cx - w * 0.23f, baseY - h * 0.09f)
-                    quadTo(cx - w * 0.14f, baseY - h * 0.17f, cx - w * 0.11f, baseY - h * 0.17f)
-                    lineTo(cx + w * 0.11f, baseY - h * 0.17f); quadTo(cx + w * 0.14f, baseY - h * 0.17f, cx + w * 0.23f, baseY - h * 0.09f)
-                    lineTo(cx + w * 0.26f, baseY + h * 0.02f); close()
-                }
-                paint.shader = LinearGradient(0f, baseY - h * 0.17f, 0f, baseY, Color.parseColor("#3F3F46"), Color.parseColor("#09090B"), Shader.TileMode.CLAMP)
-                canvas.drawPath(body, paint); paint.shader = null
-                if (modelKey == "SEAL_GT") {
-                    paint.style = Paint.Style.STROKE; paint.strokeWidth = 5f; paint.color = Color.parseColor("#EF4444")
-                    canvas.drawLine(cx - w * 0.18f, baseY - h * 0.11f, cx + w * 0.18f, baseY - h * 0.11f, paint)
-                }
-                paint.style = Paint.Style.FILL; paint.color = Color.parseColor("#18181B")
-                canvas.drawPath(Path().apply { moveTo(cx - w * 0.16f, baseY - h * 0.095f); lineTo(cx - w * 0.10f, baseY - h * 0.155f); lineTo(cx + w * 0.10f, baseY - h * 0.155f); lineTo(cx + w * 0.16f, baseY - h * 0.095f); close() }, paint)
-                paint.style = Paint.Style.STROKE; paint.strokeWidth = 6f; paint.color = ledColor
-                canvas.drawLine(cx - w * 0.22f, baseY - h * 0.05f, cx + w * 0.22f, baseY - h * 0.05f, paint)
-                canvas.drawCircle(cx - w * 0.19f, baseY - h * 0.05f, 6f, paint); canvas.drawCircle(cx + w * 0.19f, baseY - h * 0.05f, 6f, paint)
-                paint.style = Paint.Style.FILL; paint.color = Color.parseColor("#DC2626")
-                canvas.drawRect(cx - w * 0.15f, baseY + h * 0.005f, cx + w * 0.15f, baseY + h * 0.02f, paint)
-            }
-            "HAN", "QIN_PLUS", "DESTROYER" -> {
-                drawWheels(canvas, w, cx, baseY, w * 0.25f, h * 0.08f)
-                val body = Path().apply {
-                    moveTo(cx - w * 0.25f, baseY + h * 0.02f); lineTo(cx - w * 0.22f, baseY - h * 0.10f)
-                    lineTo(cx - w * 0.13f, baseY - h * 0.18f); lineTo(cx + w * 0.13f, baseY - h * 0.18f)
-                    lineTo(cx + w * 0.22f, baseY - h * 0.10f); lineTo(cx + w * 0.25f, baseY + h * 0.02f); close()
-                }
-                paint.shader = LinearGradient(0f, baseY - h * 0.18f, 0f, baseY, Color.parseColor("#27272A"), Color.parseColor("#09090B"), Shader.TileMode.CLAMP)
-                canvas.drawPath(body, paint); paint.shader = null
-                paint.color = Color.parseColor("#18181B")
-                canvas.drawPath(Path().apply { moveTo(cx - w * 0.16f, baseY - h * 0.105f); lineTo(cx - w * 0.11f, baseY - h * 0.165f); lineTo(cx + w * 0.11f, baseY - h * 0.165f); lineTo(cx + w * 0.16f, baseY - h * 0.105f); close() }, paint)
-                paint.style = Paint.Style.STROKE; paint.strokeWidth = 7f; paint.color = ledColor
-                canvas.drawLine(cx - w * 0.21f, baseY - h * 0.055f, cx + w * 0.21f, baseY - h * 0.055f, paint)
-                paint.strokeWidth = 3f
-                canvas.drawLine(cx - w * 0.18f, baseY - h * 0.07f, cx - w * 0.14f, baseY - h * 0.04f, paint)
-                canvas.drawLine(cx + w * 0.18f, baseY - h * 0.07f, cx + w * 0.14f, baseY - h * 0.04f, paint)
-            }
-            "OFFROAD" -> {
-                drawWheels(canvas, w, cx, baseY, w * 0.24f, h * 0.10f)
-                val body = Path().apply {
-                    moveTo(cx - w * 0.23f, baseY + h * 0.01f); lineTo(cx - w * 0.22f, baseY - h * 0.14f)
-                    lineTo(cx - w * 0.18f, baseY - h * 0.24f); lineTo(cx + w * 0.18f, baseY - h * 0.24f)
-                    lineTo(cx + w * 0.22f, baseY - h * 0.14f); lineTo(cx + w * 0.23f, baseY + h * 0.01f); close()
-                }
-                paint.shader = LinearGradient(0f, baseY - h * 0.24f, 0f, baseY, Color.parseColor("#3F3F46"), Color.parseColor("#09090B"), Shader.TileMode.CLAMP)
-                canvas.drawPath(body, paint); paint.shader = null
-                paint.color = Color.parseColor("#18181B")
-                canvas.drawRect(cx - w * 0.15f, baseY - h * 0.22f, cx + w * 0.15f, baseY - h * 0.14f, paint)
-                paint.style = Paint.Style.STROKE; paint.strokeWidth = 7f; paint.color = ledColor
-                canvas.drawLine(cx - w * 0.20f, baseY - h * 0.18f, cx - w * 0.20f, baseY - h * 0.04f, paint)
-                canvas.drawLine(cx + w * 0.20f, baseY - h * 0.18f, cx + w * 0.20f, baseY - h * 0.04f, paint)
-                paint.style = Paint.Style.FILL; paint.color = Color.parseColor("#18181B")
-                canvas.drawRoundRect(RectF(cx - w * 0.085f, baseY - h * 0.15f, cx + w * 0.085f, baseY - h * 0.01f), 14f, 14f, paint)
-                paint.style = Paint.Style.STROKE; paint.strokeWidth = 4f; paint.color = Color.parseColor("#EF4444")
-                canvas.drawRoundRect(RectF(cx - w * 0.085f, baseY - h * 0.15f, cx + w * 0.085f, baseY - h * 0.01f), 14f, 14f, paint)
-            }
-            "COMPACT" -> {
-                drawWheels(canvas, w, cx, baseY, w * 0.20f, h * 0.08f)
-                val body = Path().apply {
-                    moveTo(cx - w * 0.20f, baseY + h * 0.02f); lineTo(cx - w * 0.18f, baseY - h * 0.11f)
-                    lineTo(cx - w * 0.13f, baseY - h * 0.20f); lineTo(cx + w * 0.13f, baseY - h * 0.20f)
-                    lineTo(cx + w * 0.18f, baseY - h * 0.11f); lineTo(cx + w * 0.20f, baseY + h * 0.02f); close()
-                }
-                paint.shader = LinearGradient(0f, baseY - h * 0.20f, 0f, baseY, Color.parseColor("#3F3F46"), Color.parseColor("#09090B"), Shader.TileMode.CLAMP)
-                canvas.drawPath(body, paint); paint.shader = null
-                paint.color = Color.parseColor("#18181B")
-                canvas.drawPath(Path().apply { moveTo(cx - w * 0.14f, baseY - h * 0.115f); lineTo(cx - w * 0.11f, baseY - h * 0.185f); lineTo(cx + w * 0.11f, baseY - h * 0.185f); lineTo(cx + w * 0.14f, baseY - h * 0.115f); close() }, paint)
-                paint.style = Paint.Style.STROKE; paint.strokeWidth = 6f; paint.color = ledColor
-                canvas.drawLine(cx - w * 0.17f, baseY - h * 0.06f, cx + w * 0.17f, baseY - h * 0.06f, paint)
-            }
-            else -> {
-                drawWheels(canvas, w, cx, baseY, w * 0.23f, h * 0.09f)
-                val body = Path().apply {
-                    moveTo(cx - w * 0.24f, baseY + h * 0.02f); lineTo(cx - w * 0.21f, baseY - h * 0.11f)
-                    lineTo(cx - w * 0.15f, baseY - h * 0.21f); lineTo(cx + w * 0.15f, baseY - h * 0.21f)
-                    lineTo(cx + w * 0.21f, baseY - h * 0.11f); lineTo(cx + w * 0.24f, baseY + h * 0.02f); close()
-                }
-                paint.shader = LinearGradient(0f, baseY - h * 0.21f, 0f, baseY, Color.parseColor("#3F3F46"), Color.parseColor("#09090B"), Shader.TileMode.CLAMP)
-                canvas.drawPath(body, paint); paint.shader = null
-                paint.style = Paint.Style.STROKE; paint.strokeWidth = 5f; paint.color = Color.parseColor("#EF4444")
-                canvas.drawLine(cx - w * 0.16f, baseY - h * 0.21f, cx + w * 0.16f, baseY - h * 0.21f, paint)
-                paint.style = Paint.Style.FILL; paint.color = Color.parseColor("#18181B")
-                canvas.drawPath(Path().apply { moveTo(cx - w * 0.17f, baseY - h * 0.115f); lineTo(cx - w * 0.13f, baseY - h * 0.195f); lineTo(cx + w * 0.13f, baseY - h * 0.195f); lineTo(cx + w * 0.17f, baseY - h * 0.115f); close() }, paint)
-                paint.style = Paint.Style.STROKE; paint.strokeWidth = 8f; paint.color = ledColor
-                canvas.drawLine(cx - w * 0.20f, baseY - h * 0.06f, cx + w * 0.20f, baseY - h * 0.06f, paint)
-            }
+        // رسم صورة السيارة الحقيقية الواقعية
+        val bmp = carBitmap
+        if (bmp != null) {
+            val targetW = w * 0.76f
+            val targetH = targetW * (bmp.height.toFloat() / bmp.width.toFloat())
+            val bounce = if (speedKmh > 0) sin(roadPhase * Math.PI * 2).toFloat() * 3f else 0f
+            val dst = RectF(cx - targetW / 2f, baseY - targetH + bounce, cx + targetW / 2f, baseY + bounce)
+            canvas.drawBitmap(bmp, null, dst, paint)
+        } else {
+            paint.color = Color.parseColor("#FCA5A5"); paint.textSize = 26f; paint.textAlign = Paint.Align.CENTER
+            canvas.drawText("جاري تحميل صورة السيارة...", cx, h * 0.65f, paint)
         }
-        paint.style = Paint.Style.FILL
-    }
-
-    private fun drawWheels(canvas: Canvas, w: Float, cx: Float, baseY: Float, offsetW: Float, wheelH: Float) {
-        paint.style = Paint.Style.FILL; paint.color = Color.parseColor("#09090B")
-        canvas.drawRoundRect(RectF(cx - offsetW, baseY - wheelH * 0.4f, cx - offsetW + w * 0.065f, baseY + wheelH * 0.6f), 8f, 8f, paint)
-        canvas.drawRoundRect(RectF(cx + offsetW - w * 0.065f, baseY - wheelH * 0.4f, cx + offsetW, baseY + wheelH * 0.6f), 8f, 8f, paint)
     }
 }
 class MainActivity : Activity(), LocationListener {
@@ -243,14 +154,28 @@ class MainActivity : Activity(), LocationListener {
     private var lastLat = 0.0; private var lastLng = 0.0; private var currentSpeed = 0
     private var lastBearing = -1f; private var lastExecutedCmd = ""; private var weatherFetched = false
 
+    private val wikimedia = "https://" + "upload.wikimedia.org" + "/wikipedia/commons/thumb/"
     private val bydModels = listOf(
-        "BYD Song Plus DM-i / EV" to "SONG_PLUS", "BYD Seal EV / DM-i" to "SEAL", "BYD Seal 06 GT" to "SEAL_GT",
-        "BYD Seal U" to "SONG_PLUS", "BYD Sealion 07" to "SONG_PLUS", "BYD Han EV / DM-i" to "HAN",
-        "BYD Tang EV / DM-p" to "SONG_PLUS", "BYD Qin Plus DM-i / EV" to "QIN_PLUS", "BYD Qin L DM-i" to "QIN_L",
-        "BYD Yuan Plus (Atto 3)" to "SONG_PLUS", "BYD Yuan Up" to "COMPACT", "BYD Dolphin" to "COMPACT",
-        "BYD Seagull" to "COMPACT", "BYD Song Pro DM-i" to "SONG_PLUS", "BYD Song L" to "SONG_PLUS",
-        "BYD Destroyer 05" to "DESTROYER", "BYD Frigate 07" to "SONG_PLUS", "BYD Yangwang U8" to "OFFROAD",
-        "BYD Fangchengbao Bao 5" to "OFFROAD", "BYD Denza D9" to "OFFROAD"
+        "BYD Song Plus DM-i / EV" to "${wikimedia}5/5e/BYD_Song_Plus_DM-i_002.jpg/640px-BYD_Song_Plus_DM-i_002.jpg",
+        "BYD Seal EV / DM-i" to "${wikimedia}3/3a/BYD_Seal_002.jpg/640px-BYD_Seal_002.jpg",
+        "BYD Seal 06 GT" to "${wikimedia}9/90/BYD_Seal_06_GT_001.jpg/640px-BYD_Seal_06_GT_001.jpg",
+        "BYD Seal U" to "${wikimedia}d/d4/BYD_Seal_U_IAA_2023_1X7A0500.jpg/640px-BYD_Seal_U_IAA_2023_1X7A0500.jpg",
+        "BYD Sealion 07" to "${wikimedia}1/1a/BYD_Sealion_07_EV_001.jpg/640px-BYD_Sealion_07_EV_001.jpg",
+        "BYD Han EV / DM-i" to "${wikimedia}8/82/BYD_Han_EV_002.jpg/640px-BYD_Han_EV_002.jpg",
+        "BYD Tang EV / DM-p" to "${wikimedia}2/29/BYD_Tang_EV_002.jpg/640px-BYD_Tang_EV_002.jpg",
+        "BYD Qin Plus DM-i / EV" to "${wikimedia}f/f3/BYD_Qin_Plus_DM-i_002.jpg/640px-BYD_Qin_Plus_DM-i_002.jpg",
+        "BYD Qin L DM-i" to "${wikimedia}c/c6/BYD_Qin_L_DM-i_001.jpg/640px-BYD_Qin_L_DM-i_001.jpg",
+        "BYD Yuan Plus (Atto 3)" to "${wikimedia}a/a2/BYD_Atto_3_002.jpg/640px-BYD_Atto_3_002.jpg",
+        "BYD Yuan Up" to "${wikimedia}0/05/BYD_Yuan_Up_001.jpg/640px-BYD_Yuan_Up_001.jpg",
+        "BYD Dolphin" to "${wikimedia}e/e0/BYD_Dolphin_002.jpg/640px-BYD_Dolphin_002.jpg",
+        "BYD Seagull" to "${wikimedia}4/4b/BYD_Seagull_002.jpg/640px-BYD_Seagull_002.jpg",
+        "BYD Song Pro DM-i" to "${wikimedia}7/7d/BYD_Song_Pro_DM-i_001.jpg/640px-BYD_Song_Pro_DM-i_001.jpg",
+        "BYD Song L" to "${wikimedia}6/62/BYD_Song_L_001.jpg/640px-BYD_Song_L_001.jpg",
+        "BYD Destroyer 05" to "${wikimedia}2/2c/BYD_Destroyer_05_002.jpg/640px-BYD_Destroyer_05_002.jpg",
+        "BYD Frigate 07" to "${wikimedia}b/b3/BYD_Frigate_07_002.jpg/640px-BYD_Frigate_07_002.jpg",
+        "BYD Yangwang U8" to "${wikimedia}f/f8/Yangwang_U8_002.jpg/640px-Yangwang_U8_002.jpg",
+        "BYD Fangchengbao Bao 5" to "${wikimedia}a/a7/Fangchengbao_Bao_5_001.jpg/640px-Fangchengbao_Bao_5_001.jpg",
+        "BYD Denza D9" to "${wikimedia}4/47/Denza_D9_002.jpg/640px-Denza_D9_002.jpg"
     )
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -259,8 +184,8 @@ class MainActivity : Activity(), LocationListener {
         tts = TextToSpeech(this) { if (it == TextToSpeech.SUCCESS) tts?.language = Locale("ar") }
 
         val prefs = getSharedPreferences("byd_prefs", Context.MODE_PRIVATE)
-        val savedName = prefs.getString("car_name", "BYD Song Plus DM-i / EV") ?: "BYD Song Plus DM-i / EV"
-        val savedKey = prefs.getString("car_key", "SONG_PLUS") ?: "SONG_PLUS"
+        val savedName = prefs.getString("car_name", bydModels[0].first) ?: bydModels[0].first
+        val savedUrl = prefs.getString("car_url", bydModels[0].second) ?: bydModels[0].second
 
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(Color.parseColor("#050508")); setPadding(20, 14, 20, 14) }
         val topBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(14, 0, 14, 8) }
@@ -273,26 +198,41 @@ class MainActivity : Activity(), LocationListener {
         topBar.addView(clockText); topBar.addView(weatherText); topBar.addView(carSelectBtn)
 
         val cockpit = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f) }
-        speedDial = RedDialView(this, false).apply { layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.32f) }
-        val centerBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.36f) }
-        road3D = Road3DView(this).apply { modelKey = savedKey; layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f) }
+        speedDial = RedDialView(this, false).apply { layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.30f) }
+        val centerBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.40f) }
+        road3D = Road3DView(this).apply { layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f) }
         statusText = TextView(this).apply { text = "● السحابة: متصل ومؤمّن"; textSize = 13f; setTextColor(Color.parseColor("#EF4444")); gravity = Gravity.CENTER; setPadding(4, 6, 4, 8) }
         centerBox.addView(road3D); centerBox.addView(statusText)
-        rpmDial = RedDialView(this, true).apply { value = 0.8f; layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.32f) }
+        rpmDial = RedDialView(this, true).apply { value = 0.8f; layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.30f) }
         cockpit.addView(speedDial); cockpit.addView(centerBox); cockpit.addView(rpmDial)
 
         val dock = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; background = pillBg("#121216", "#7F1D1D"); setPadding(12, 8, 12, 8); layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 96) }
         setupDock(dock)
 
         root.addView(topBar); root.addView(cockpit); root.addView(dock); setContentView(root)
+        loadCarPhoto(savedUrl)
         startClock(); setupGPS(); startCloudSync()
     }
+    private fun loadCarPhoto(imgUrl: String) {
+        road3D.carBitmap = null
+        thread {
+            try {
+                val conn = URL(imgUrl).openConnection() as HttpURLConnection
+                conn.setRequestProperty("User-Agent", "BYDLauncher/1.0")
+                conn.connectTimeout = 6000
+                val bmp = BitmapFactory.decodeStream(conn.inputStream)
+                if (bmp != null) handler.post { road3D.carBitmap = bmp }
+            } catch (e: Exception) {}
+        }
+    }
+
     private fun showCarSelector() {
         val names = bydModels.map { it.first }.toTypedArray()
-        AlertDialog.Builder(this).setTitle("اختر طراز سيارة BYD").setItems(names) { _, which ->
-            val (name, key) = bydModels[which]
-            carSelectBtn.text = "🚗 $name ▾"; road3D.modelKey = key
-            getSharedPreferences("byd_prefs", Context.MODE_PRIVATE).edit().putString("car_name", name).putString("car_key", key).apply()
+        AlertDialog.Builder(this).setTitle("اختر طراز سيارة BYD الحقيقي").setItems(names) { _, which ->
+            val (name, url) = bydModels[which]
+            carSelectBtn.text = "🚗 $name ▾"
+            loadCarPhoto(url)
+            getSharedPreferences("byd_prefs", Context.MODE_PRIVATE).edit().putString("car_name", name).putString("car_url", url).apply()
         }.show()
     }
 

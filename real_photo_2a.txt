@@ -1,0 +1,72 @@
+class MainActivity : Activity(), LocationListener {
+    private lateinit var speedDial: RedDialView
+    private lateinit var rpmDial: RedDialView
+    private lateinit var road3D: Road3DView
+    private lateinit var clockText: TextView
+    private lateinit var weatherText: TextView
+    private lateinit var statusText: TextView
+    private lateinit var carSelectBtn: TextView
+    private var tts: TextToSpeech? = null
+    private val handler = Handler(Looper.getMainLooper())
+    private var lastLat = 0.0; private var lastLng = 0.0; private var currentSpeed = 0
+    private var lastBearing = -1f; private var lastExecutedCmd = ""; private var weatherFetched = false
+
+    private val wikimedia = "https://" + "upload.wikimedia.org" + "/wikipedia/commons/thumb/"
+    private val bydModels = listOf(
+        "BYD Song Plus DM-i / EV" to "${wikimedia}5/5e/BYD_Song_Plus_DM-i_002.jpg/640px-BYD_Song_Plus_DM-i_002.jpg",
+        "BYD Seal EV / DM-i" to "${wikimedia}3/3a/BYD_Seal_002.jpg/640px-BYD_Seal_002.jpg",
+        "BYD Seal 06 GT" to "${wikimedia}9/90/BYD_Seal_06_GT_001.jpg/640px-BYD_Seal_06_GT_001.jpg",
+        "BYD Seal U" to "${wikimedia}d/d4/BYD_Seal_U_IAA_2023_1X7A0500.jpg/640px-BYD_Seal_U_IAA_2023_1X7A0500.jpg",
+        "BYD Sealion 07" to "${wikimedia}1/1a/BYD_Sealion_07_EV_001.jpg/640px-BYD_Sealion_07_EV_001.jpg",
+        "BYD Han EV / DM-i" to "${wikimedia}8/82/BYD_Han_EV_002.jpg/640px-BYD_Han_EV_002.jpg",
+        "BYD Tang EV / DM-p" to "${wikimedia}2/29/BYD_Tang_EV_002.jpg/640px-BYD_Tang_EV_002.jpg",
+        "BYD Qin Plus DM-i / EV" to "${wikimedia}f/f3/BYD_Qin_Plus_DM-i_002.jpg/640px-BYD_Qin_Plus_DM-i_002.jpg",
+        "BYD Qin L DM-i" to "${wikimedia}c/c6/BYD_Qin_L_DM-i_001.jpg/640px-BYD_Qin_L_DM-i_001.jpg",
+        "BYD Yuan Plus (Atto 3)" to "${wikimedia}a/a2/BYD_Atto_3_002.jpg/640px-BYD_Atto_3_002.jpg",
+        "BYD Yuan Up" to "${wikimedia}0/05/BYD_Yuan_Up_001.jpg/640px-BYD_Yuan_Up_001.jpg",
+        "BYD Dolphin" to "${wikimedia}e/e0/BYD_Dolphin_002.jpg/640px-BYD_Dolphin_002.jpg",
+        "BYD Seagull" to "${wikimedia}4/4b/BYD_Seagull_002.jpg/640px-BYD_Seagull_002.jpg",
+        "BYD Song Pro DM-i" to "${wikimedia}7/7d/BYD_Song_Pro_DM-i_001.jpg/640px-BYD_Song_Pro_DM-i_001.jpg",
+        "BYD Song L" to "${wikimedia}6/62/BYD_Song_L_001.jpg/640px-BYD_Song_L_001.jpg",
+        "BYD Destroyer 05" to "${wikimedia}2/2c/BYD_Destroyer_05_002.jpg/640px-BYD_Destroyer_05_002.jpg",
+        "BYD Frigate 07" to "${wikimedia}b/b3/BYD_Frigate_07_002.jpg/640px-BYD_Frigate_07_002.jpg",
+        "BYD Yangwang U8" to "${wikimedia}f/f8/Yangwang_U8_002.jpg/640px-Yangwang_U8_002.jpg",
+        "BYD Fangchengbao Bao 5" to "${wikimedia}a/a7/Fangchengbao_Bao_5_001.jpg/640px-Fangchengbao_Bao_5_001.jpg",
+        "BYD Denza D9" to "${wikimedia}4/47/Denza_D9_002.jpg/640px-Denza_D9_002.jpg"
+    )
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        window.decorView.systemUiVisibility = (View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY)
+        tts = TextToSpeech(this) { if (it == TextToSpeech.SUCCESS) tts?.language = Locale("ar") }
+
+        val prefs = getSharedPreferences("byd_prefs", Context.MODE_PRIVATE)
+        val savedName = prefs.getString("car_name", bydModels[0].first) ?: bydModels[0].first
+        val savedUrl = prefs.getString("car_url", bydModels[0].second) ?: bydModels[0].second
+
+        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(Color.parseColor("#050508")); setPadding(20, 14, 20, 14) }
+        val topBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(14, 0, 14, 8) }
+        clockText = TextView(this).apply { textSize = 26f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD }
+        weatherText = TextView(this).apply { text = "  •  🌤️ إربد"; textSize = 18f; setTextColor(Color.parseColor("#EF4444")); layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f) }
+        carSelectBtn = TextView(this).apply {
+            text = "🚗 $savedName ▾"; textSize = 14f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD
+            background = pillBg("#1C1917", "#DC2626"); setPadding(18, 10, 18, 10); setOnClickListener { showCarSelector() }
+        }
+        topBar.addView(clockText); topBar.addView(weatherText); topBar.addView(carSelectBtn)
+
+        val cockpit = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f) }
+        speedDial = RedDialView(this, false).apply { layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.30f) }
+        val centerBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.40f) }
+        road3D = Road3DView(this).apply { layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f) }
+        statusText = TextView(this).apply { text = "● السحابة: متصل ومؤمّن"; textSize = 13f; setTextColor(Color.parseColor("#EF4444")); gravity = Gravity.CENTER; setPadding(4, 6, 4, 8) }
+        centerBox.addView(road3D); centerBox.addView(statusText)
+        rpmDial = RedDialView(this, true).apply { value = 0.8f; layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.30f) }
+        cockpit.addView(speedDial); cockpit.addView(centerBox); cockpit.addView(rpmDial)
+
+        val dock = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; background = pillBg("#121216", "#7F1D1D"); setPadding(12, 8, 12, 8); layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 96) }
+        setupDock(dock)
+
+        root.addView(topBar); root.addView(cockpit); root.addView(dock); setContentView(root)
+        loadCarPhoto(savedUrl)
+        startClock(); setupGPS(); startCloudSync()
+    }
