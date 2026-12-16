@@ -133,7 +133,7 @@ class Road3DView(context: Context) : View(context) {
 
         when (modelKey) {
             "SEAL", "SEAL_GT", "QIN_L" -> {
-                drawWheels(canvas, cx, baseY, w * 0.25f, h * 0.08f)
+                drawWheels(canvas, w, cx, baseY, w * 0.25f, h * 0.08f)
                 val body = Path().apply {
                     moveTo(cx - w * 0.26f, baseY + h * 0.02f); lineTo(cx - w * 0.23f, baseY - h * 0.09f)
                     quadTo(cx - w * 0.14f, baseY - h * 0.17f, cx - w * 0.11f, baseY - h * 0.17f)
@@ -155,7 +155,7 @@ class Road3DView(context: Context) : View(context) {
                 canvas.drawRect(cx - w * 0.15f, baseY + h * 0.005f, cx + w * 0.15f, baseY + h * 0.02f, paint)
             }
             "HAN", "QIN_PLUS", "DESTROYER" -> {
-                drawWheels(canvas, cx, baseY, w * 0.25f, h * 0.08f)
+                drawWheels(canvas, w, cx, baseY, w * 0.25f, h * 0.08f)
                 val body = Path().apply {
                     moveTo(cx - w * 0.25f, baseY + h * 0.02f); lineTo(cx - w * 0.22f, baseY - h * 0.10f)
                     lineTo(cx - w * 0.13f, baseY - h * 0.18f); lineTo(cx + w * 0.13f, baseY - h * 0.18f)
@@ -172,7 +172,7 @@ class Road3DView(context: Context) : View(context) {
                 canvas.drawLine(cx + w * 0.18f, baseY - h * 0.07f, cx + w * 0.14f, baseY - h * 0.04f, paint)
             }
             "OFFROAD" -> {
-                drawWheels(canvas, cx, baseY, w * 0.24f, h * 0.10f)
+                drawWheels(canvas, w, cx, baseY, w * 0.24f, h * 0.10f)
                 val body = Path().apply {
                     moveTo(cx - w * 0.23f, baseY + h * 0.01f); lineTo(cx - w * 0.22f, baseY - h * 0.14f)
                     lineTo(cx - w * 0.18f, baseY - h * 0.24f); lineTo(cx + w * 0.18f, baseY - h * 0.24f)
@@ -191,7 +191,7 @@ class Road3DView(context: Context) : View(context) {
                 canvas.drawRoundRect(RectF(cx - w * 0.085f, baseY - h * 0.15f, cx + w * 0.085f, baseY - h * 0.01f), 14f, 14f, paint)
             }
             "COMPACT" -> {
-                drawWheels(canvas, cx, baseY, w * 0.20f, h * 0.08f)
+                drawWheels(canvas, w, cx, baseY, w * 0.20f, h * 0.08f)
                 val body = Path().apply {
                     moveTo(cx - w * 0.20f, baseY + h * 0.02f); lineTo(cx - w * 0.18f, baseY - h * 0.11f)
                     lineTo(cx - w * 0.13f, baseY - h * 0.20f); lineTo(cx + w * 0.13f, baseY - h * 0.20f)
@@ -205,7 +205,7 @@ class Road3DView(context: Context) : View(context) {
                 canvas.drawLine(cx - w * 0.17f, baseY - h * 0.06f, cx + w * 0.17f, baseY - h * 0.06f, paint)
             }
             else -> {
-                drawWheels(canvas, cx, baseY, w * 0.23f, h * 0.09f)
+                drawWheels(canvas, w, cx, baseY, w * 0.23f, h * 0.09f)
                 val body = Path().apply {
                     moveTo(cx - w * 0.24f, baseY + h * 0.02f); lineTo(cx - w * 0.21f, baseY - h * 0.11f)
                     lineTo(cx - w * 0.15f, baseY - h * 0.21f); lineTo(cx + w * 0.15f, baseY - h * 0.21f)
@@ -224,7 +224,7 @@ class Road3DView(context: Context) : View(context) {
         paint.style = Paint.Style.FILL
     }
 
-    private fun drawWheels(canvas: Canvas, cx: Float, baseY: Float, offsetW: Float, wheelH: Float) {
+    private fun drawWheels(canvas: Canvas, w: Float, cx: Float, baseY: Float, offsetW: Float, wheelH: Float) {
         paint.style = Paint.Style.FILL; paint.color = Color.parseColor("#09090B")
         canvas.drawRoundRect(RectF(cx - offsetW, baseY - wheelH * 0.4f, cx - offsetW + w * 0.065f, baseY + wheelH * 0.6f), 8f, 8f, paint)
         canvas.drawRoundRect(RectF(cx + offsetW - w * 0.065f, baseY - wheelH * 0.4f, cx + offsetW, baseY + wheelH * 0.6f), 8f, 8f, paint)
