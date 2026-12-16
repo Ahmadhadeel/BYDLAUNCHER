@@ -1,8 +1,4 @@
 package com.byd.launcher
-import java.net.HttpURLConnection
-import java.net.URL
-import kotlin.concurrent.thread
-
 
 import android.Manifest
 import android.app.Activity
@@ -22,6 +18,9 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.*
+import java.net.HttpURLConnection
+import java.net.URL
+import kotlin.concurrent.thread
 import java.text.SimpleDateFormat
 import java.util.*
 
@@ -250,10 +249,10 @@ class MainActivity : Activity(), LocationListener {
                 try {
                     val conn = URL("$dbUrl/car/command.json").openConnection() as HttpURLConnection
                     conn.requestMethod = "GET"; conn.connectTimeout = 4000
-                    val cmd = conn.inputStream.bufferedReader().readText().trim().replace("\"", "")
+                    val cmd = conn.inputStream.bufferedReader().readText().trim().replace(34.toChar().toString(), "")
                     val post = URL("$dbUrl/car/status.json").openConnection() as HttpURLConnection
                     post.requestMethod = "PUT"; post.doOutput = true
-                    post.outputStream.write(("{\"speed\":\"" + speedText.text + "\",\"online\":true}").toByteArray())
+                    post.outputStream.write(("{\"speed\":" + speedText.text + ",\"online\":true}").toByteArray())
                     post.responseCode
                     handler.post {
                         statusText.text = "● السحابة: متصل ومؤمّن"
