@@ -215,8 +215,7 @@ class MainActivity : Activity(), LocationListener {
         }
     }
 
-    private fun setupGPS()
-        startCloudSync() {
+    private fun setupGPS() {
         if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION), 101)
             return
@@ -232,7 +231,6 @@ class MainActivity : Activity(), LocationListener {
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         if (requestCode == 101 && grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
             setupGPS()
-        startCloudSync()
         }
     }
 
