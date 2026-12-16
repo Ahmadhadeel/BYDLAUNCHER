@@ -18,6 +18,8 @@ import android.provider.MediaStore
 import android.speech.tts.TextToSpeech
 import android.view.*
 import android.widget.*
+import android.webkit.WebView
+import android.webkit.WebSettings
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
@@ -66,136 +68,11 @@ class RedDialView(context: Context, private val isRpm: Boolean) : View(context) 
         canvas.drawText(if (isRpm) "RPM x1000" else "KM/H", cx, cy + size * 0.18f, textPaint)
     }
 }
-class Interactive3DCarView(context: Context) : View(context) {
-    var yaw = 35f
-    var pitch = 18f
-    var winOpen = false
-    var doorsOpen = false
-    var lightsOn = false
-    var speedKmh = 0
-
-    private var lastTouchX = 0f; private var lastTouchY = 0f
-    private var wheelSpin = 0f
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val animHandler = Handler(Looper.getMainLooper())
-
-    init {
-        animHandler.post(object : Runnable {
-            override fun run() {
-                if (speedKmh > 0) {
-                    wheelSpin = (wheelSpin + speedKmh * 0.4f) % 360f
-                    invalidate()
-                }
-                animHandler.postDelayed(this, 30)
-            }
-        })
-    }
-
-    override fun onTouchEvent(event: MotionEvent): Boolean {
-        when (event.action) {
-            MotionEvent.ACTION_DOWN -> { lastTouchX = event.x; lastTouchY = event.y; return true }
-            MotionEvent.ACTION_MOVE -> {
-                val dx = event.x - lastTouchX; val dy = event.y - lastTouchY
-                yaw = (yaw + dx * 0.6f) % 360f
-                pitch = (pitch + dy * 0.3f).coerceIn(5f, 55f)
-                lastTouchX = event.x; lastTouchY = event.y
-                invalidate(); return true
-            }
-        }
-        return super.onTouchEvent(event)
-    }
-
-    private fun project(x: Float, y: Float, z: Float, cx: Float, cy: Float, scale: Float): PointF {
-        val radY = Math.toRadians(yaw.toDouble())
-        val radP = Math.toRadians(pitch.toDouble())
-        val rx = x * cos(radY) - z * sin(radY)
-        val rz = x * sin(radY) + z * cos(radY)
-        val ry = y * cos(radP) - rz * sin(radP)
-        val fz = y * sin(radP) + rz * cos(radP) + 4.5
-        val factor = (scale * 3.8 / fz).toFloat()
-        return PointF(cx + (rx * factor).toFloat(), cy - (ry * factor).toFloat())
-    }
-
-    override fun onDraw(canvas: Canvas) {
-        super.onDraw(canvas)
-        val w = width.toFloat(); val h = height.toFloat()
-        if (w <= 0 || h <= 0) return
-        val cx = w / 2f; val cy = h * 0.52f
-        val scale = min(w, h) * 0.36f
-
-        paint.style = Paint.Style.STROKE; paint.strokeWidth = 3f; paint.color = Color.parseColor("#7F1D1D")
-        val ringPts = (0..36).map { i ->
-            val a = Math.toRadians(i * 10.0)
-            project((1.65 * cos(a)).toFloat(), -0.45f, (1.65 * sin(a)).toFloat(), cx, cy, scale)
-        }
-        for (i in 0 until 36) canvas.drawLine(ringPts[i].x, ringPts[i].y, ringPts[i + 1].x, ringPts[i + 1].y, paint)
-
-        val bFL = project(-0.65f, -0.25f, 1.25f, cx, cy, scale); val bFR = project(0.65f, -0.25f, 1.25f, cx, cy, scale)
-        val bRL = project(-0.65f, -0.25f, -1.25f, cx, cy, scale); val bRR = project(0.65f, -0.25f, -1.25f, cx, cy, scale)
-        val mFL = project(-0.62f, 0.12f, 1.15f, cx, cy, scale); val mFR = project(0.62f, 0.12f, 1.15f, cx, cy, scale)
-        val mRL = project(-0.62f, 0.16f, -1.15f, cx, cy, scale); val mRR = project(0.62f, 0.16f, -1.15f, cx, cy, scale)
-        val tFL = project(-0.50f, 0.48f, 0.45f, cx, cy, scale); val tFR = project(0.50f, 0.48f, 0.45f, cx, cy, scale)
-        val tRL = project(-0.50f, 0.48f, -0.75f, cx, cy, scale); val tRR = project(0.50f, 0.48f, -0.75f, cx, cy, scale)
-
-        paint.style = Paint.Style.FILL; paint.color = Color.parseColor("#18181B")
-        drawQuad(canvas, bFL, bFR, bRR, bRL)
-        paint.color = Color.parseColor("#27272A")
-        drawQuad(canvas, bFL, mFL, mRL, bRL); drawQuad(canvas, bFR, mFR, mRR, bRR)
-        drawQuad(canvas, bFL, bFR, mFR, mFL); drawQuad(canvas, bRL, bRR, mRR, mRL)
-
-        paint.color = if (winOpen) Color.argb(60, 56, 189, 248) else Color.argb(170, 15, 23, 42)
-        drawQuad(canvas, mFL, mFR, tFR, tFL); drawQuad(canvas, mRL, mRR, tRR, tRL)
-        drawQuad(canvas, mFL, mRL, tRL, tFL); drawQuad(canvas, mFR, mRR, tRR, tFR)
-        paint.color = Color.parseColor("#3F3F46")
-        drawQuad(canvas, tFL, tFR, tRR, tRL)
-
-        paint.style = Paint.Style.STROKE; paint.strokeWidth = 3.5f; paint.color = Color.parseColor("#EF4444")
-        drawWireQuad(canvas, bFL, bFR, bRR, bRL); drawWireQuad(canvas, mFL, mFR, mRR, mRL); drawWireQuad(canvas, tFL, tFR, tRR, tRL)
-        canvas.drawLine(mFL.x, mFL.y, tFL.x, tFL.y, paint); canvas.drawLine(mFR.x, mFR.y, tFR.x, tFR.y, paint)
-        canvas.drawLine(mRL.x, mRL.y, tRL.x, tRL.y, paint); canvas.drawLine(mRR.x, mRR.y, tRR.x, tRR.y, paint)
-
-        if (doorsOpen) {
-            val dLOut = project(-1.15f, -0.05f, 0.05f, cx, cy, scale); val dROut = project(1.15f, -0.05f, 0.05f, cx, cy, scale)
-            val dLBase = project(-0.64f, -0.05f, 0.55f, cx, cy, scale); val dRBase = project(0.64f, -0.05f, 0.55f, cx, cy, scale)
-            paint.strokeWidth = 6f; paint.color = Color.parseColor("#F59E0B")
-            canvas.drawLine(dLBase.x, dLBase.y, dLOut.x, dLOut.y, paint); canvas.drawLine(dRBase.x, dRBase.y, dROut.x, dROut.y, paint)
-        }
-
-        paint.strokeWidth = if (lightsOn) 10f else 5f
-        paint.color = if (lightsOn) Color.WHITE else Color.parseColor("#94A3B8")
-        val hL = project(-0.55f, -0.05f, 1.22f, cx, cy, scale); val hR = project(0.55f, -0.05f, 1.22f, cx, cy, scale)
-        canvas.drawLine(hL.x, hL.y, hR.x, hR.y, paint)
-
-        paint.color = Color.parseColor("#FF1E1E")
-        val rL = project(-0.55f, 0.02f, -1.22f, cx, cy, scale); val rR = project(0.55f, 0.02f, -1.22f, cx, cy, scale)
-        canvas.drawLine(rL.x, rL.y, rR.x, rR.y, paint)
-
-        paint.style = Paint.Style.FILL; paint.color = Color.parseColor("#09090B")
-        val wheels = listOf(
-            project(-0.68f, -0.28f, 0.78f, cx, cy, scale), project(0.68f, -0.28f, 0.78f, cx, cy, scale),
-            project(-0.68f, -0.28f, -0.78f, cx, cy, scale), project(0.68f, -0.28f, -0.78f, cx, cy, scale)
-        )
-        wheels.forEach { wp ->
-            canvas.drawCircle(wp.x, wp.y, scale * 0.16f, paint)
-            paint.style = Paint.Style.STROKE; paint.strokeWidth = 3f; paint.color = Color.parseColor("#EF4444")
-            canvas.drawCircle(wp.x, wp.y, scale * 0.10f, paint)
-            paint.style = Paint.Style.FILL; paint.color = Color.parseColor("#09090B")
-        }
-    }
-
-    private fun drawQuad(c: Canvas, p1: PointF, p2: PointF, p3: PointF, p4: PointF) {
-        c.drawPath(Path().apply { moveTo(p1.x, p1.y); lineTo(p2.x, p2.y); lineTo(p3.x, p3.y); lineTo(p4.x, p4.y); close() }, paint)
-    }
-
-    private fun drawWireQuad(c: Canvas, p1: PointF, p2: PointF, p3: PointF, p4: PointF) {
-        c.drawLine(p1.x, p1.y, p2.x, p2.y, paint); c.drawLine(p2.x, p2.y, p3.x, p3.y, paint)
-        c.drawLine(p3.x, p3.y, p4.x, p4.y, paint); c.drawLine(p4.x, p4.y, p1.x, p1.y, paint)
-    }
-}
 class MainActivity : Activity(), LocationListener {
     private lateinit var speedDial: RedDialView
     private lateinit var rpmDial: RedDialView
-    private lateinit var car3D: Interactive3DCarView
+    private lateinit var carWeb: WebView
+    private var winOpen = false; private var doorsOpen = false; private var lightsOn = false
     private lateinit var clockText: TextView
     private lateinit var weatherText: TextView
     private var tts: TextToSpeech? = null
@@ -221,10 +98,15 @@ class MainActivity : Activity(), LocationListener {
         speedDial = RedDialView(this, false).apply { layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.28f) }
 
         val centerBox = RelativeLayout(this).apply { layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.44f) }
-        car3D = Interactive3DCarView(this).apply {
+        carWeb = WebView(this).apply {
             layoutParams = RelativeLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+            setBackgroundColor(Color.parseColor("#050508"))
+            settings.javaScriptEnabled = true
+            settings.allowFileAccess = true
+            settings.domStorageEnabled = true
+            loadUrl("file:///android_asset/car3d.html")
         }
-        centerBox.addView(car3D)
+        centerBox.addView(carWeb)
 
         val hudBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER
@@ -233,9 +115,9 @@ class MainActivity : Activity(), LocationListener {
                 addRule(RelativeLayout.ALIGN_PARENT_BOTTOM); addRule(RelativeLayout.CENTER_HORIZONTAL); setMargins(0, 0, 0, 10)
             }
         }
-        hudBar.addView(createHudToggle("🪟 مغلقة") { btn -> car3D.winOpen = !car3D.winOpen; car3D.invalidate(); updateBtn(btn, car3D.winOpen, "🪟 مفتوحة", "🪟 مغلقة"); triggerAction(if (car3D.winOpen) "فتح النوافذ" else "إغلاق النوافذ") })
-        hudBar.addView(createHudToggle("🔒 مقفل") { btn -> car3D.doorsOpen = !car3D.doorsOpen; car3D.invalidate(); updateBtn(btn, car3D.doorsOpen, "🔓 مفتوحة", "🔒 مقفل"); triggerAction(if (car3D.doorsOpen) "فتح الأبواب" else "قفل الأبواب") })
-        hudBar.addView(createHudToggle("💡 مطفأة") { btn -> car3D.lightsOn = !car3D.lightsOn; car3D.invalidate(); updateBtn(btn, car3D.lightsOn, "💡 مضاءة", "💡 مطفأة"); triggerAction(if (car3D.lightsOn) "تشغيل المصابيح" else "إطفاء المصابيح") })
+        hudBar.addView(createHudToggle("🪟 مغلقة") { btn -> winOpen = !winOpen; sync3D(); updateBtn(btn, winOpen, "🪟 مفتوحة", "🪟 مغلقة"); triggerAction(if (winOpen) "فتح النوافذ" else "إغلاق النوافذ") })
+        hudBar.addView(createHudToggle("🔒 مقفل") { btn -> doorsOpen = !doorsOpen; sync3D(); updateBtn(btn, doorsOpen, "🔓 مفتوحة", "🔒 مقفل"); triggerAction(if (doorsOpen) "فتح الأبواب" else "قفل الأبواب") })
+        hudBar.addView(createHudToggle("💡 مطفأة") { btn -> lightsOn = !lightsOn; sync3D(); updateBtn(btn, lightsOn, "💡 مضاءة", "💡 مطفأة"); triggerAction(if (lightsOn) "تشغيل المصابيح" else "إطفاء المصابيح") })
         hudBar.addView(createHudToggle("❄️ التكييف") { btn -> acOn = !acOn; updateBtn(btn, acOn, "❄️ يعمل", "❄️ متوقف"); triggerAction(if (acOn) "تشغيل التكييف" else "إيقاف التكييف") })
         centerBox.addView(hudBar)
 
@@ -248,6 +130,11 @@ class MainActivity : Activity(), LocationListener {
         root.addView(topBar); root.addView(cockpit); root.addView(dock); setContentView(root)
         startClock(); setupGPS(); startCloudSync()
     }
+
+    private fun sync3D() {
+        carWeb.evaluateJavascript("setCarState($winOpen, $doorsOpen, $lightsOn, $currentSpeed);", null)
+    }
+
     private fun createHudToggle(initial: String, onClick: (TextView) -> Unit) = TextView(this).apply {
         text = initial; textSize = 12f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD
         background = pillBg("#1C1917", "#475569"); setPadding(14, 10, 14, 10)
@@ -321,7 +208,7 @@ class MainActivity : Activity(), LocationListener {
 
     override fun onLocationChanged(loc: Location) {
         currentSpeed = (loc.speed * 3.6).toInt(); lastLat = loc.latitude; lastLng = loc.longitude
-        speedDial.value = currentSpeed.toFloat(); car3D.speedKmh = currentSpeed
+        speedDial.value = currentSpeed.toFloat(); sync3D()
         rpmDial.value = if (currentSpeed == 0) 0.8f else (1.2f + (currentSpeed % 45) * 0.12f).coerceAtMost(7.5f)
         if (!weatherFetched && lastLat != 0.0) { weatherFetched = true; thread { try { val wUrl = "https://" + "api." + "open-meteo.com" + "/v1/forecast?latitude=$lastLat&longitude=$lastLng&current_weather=true"; val temp = JSONObject(URL(wUrl).readText()).getJSONObject("current_weather").getDouble("temperature").toInt(); handler.post { weatherText.text = "  •  🌡️ $temp°C" } } catch (e: Exception) { weatherFetched = false } } }
     }
