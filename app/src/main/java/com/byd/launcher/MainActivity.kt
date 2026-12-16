@@ -201,7 +201,7 @@ class MainActivity : Activity(), LocationListener {
         setupDock(dock)
 
         root.addView(topBar); root.addView(cockpit); root.addView(dock); setContentView(root)
-        loadCarPhoto(savedUrl)
+        val finalFile = if (savedUrl.startsWith("http")) "song_plus.jpg" else savedUrl; loadCarPhoto(finalFile)
         startClock(); setupGPS(); startCloudSync()
     }
     private fun loadCarPhoto(imgUrl: String) {
