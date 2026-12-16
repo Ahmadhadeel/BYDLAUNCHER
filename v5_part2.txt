@@ -1,0 +1,77 @@
+    private fun executeCarCommand(cmd: String) {
+        if (cmd == lastExecutedCmd) return
+        lastExecutedCmd = cmd
+        if (cmd.isEmpty() || cmd == "null") { leftPanel.background = createCard("#111827", "#1E293B"); window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); return }
+        tts?.speak(cmd, TextToSpeech.QUEUE_FLUSH, null, null)
+        when {
+            cmd.contains("الحراسة") -> { leftPanel.background = createCard("#2D0A0A", "#EF4444"); window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); try { startActivity(Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)) } catch (e: Exception) {} }
+            cmd.contains("التكييف") -> { leftPanel.background = createCard("#082F49", "#38BDF8"); sendBroadcast(Intent("com.byd.action.AC_ON")) }
+            cmd.contains("قفل") -> { leftPanel.background = createCard("#064E3B", "#10B981"); sendBroadcast(Intent("com.byd.action.LOCK_DOORS")) }
+            cmd.contains("تنبيه") -> { leftPanel.background = createCard("#451A03", "#F59E0B"); sendBroadcast(Intent("com.byd.action.HORN_FLASH")) }
+        }
+    }
+    private fun startCloudSync() {
+        val dbUrl = "https://" + "byd-remote-default-rtdb" + ".firebaseio.com"
+        thread {
+            while (true) {
+                try {
+                    val conn = URL("$dbUrl/car/command.json").openConnection() as HttpURLConnection
+                    conn.requestMethod = "GET"; conn.connectTimeout = 4000
+                    val cmd = conn.inputStream.bufferedReader().readText().trim().replace(34.toChar().toString(), "")
+                    val post = URL("$dbUrl/car/status.json").openConnection() as HttpURLConnection
+                    post.requestMethod = "PUT"; post.doOutput = true
+                    post.outputStream.write(("{\"speed\":" + currentSpeed + ",\"lat\":" + lastLat + ",\"lng\":" + lastLng + ",\"online\":true}").toByteArray())
+                    post.responseCode
+                    handler.post {
+                        statusText.text = "● السحابة: متصل ومؤمّن"; statusText.setTextColor(Color.parseColor("#10B981"))
+                        if (cmd != "null" && cmd.isNotEmpty()) { statusText.text = "أمر نشط: $cmd"; statusText.setTextColor(Color.parseColor("#22D3EE")) }
+                        executeCarCommand(cmd)
+                    }
+                } catch (e: Exception) { handler.post { statusText.text = "● السحابة: في انتظار الإنترنت"; statusText.setTextColor(Color.parseColor("#EF4444")) } }
+                Thread.sleep(2500)
+            }
+        }
+    }
+    private fun setupGPS() {
+        if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) { requestPermissions(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION), 101); return }
+        val lm = getSystemService(Context.LOCATION_SERVICE) as LocationManager
+        try {
+            val lastLoc = lm.getLastKnownLocation(LocationManager.GPS_PROVIDER) ?: lm.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)
+            if (lastLoc != null) onLocationChanged(lastLoc)
+            lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000L, 0f, this)
+            lm.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 1000L, 0f, this)
+        } catch (e: Exception) {}
+    }
+    override fun onLocationChanged(loc: Location) { currentSpeed = (loc.speed * 3.6).toInt(); lastLat = loc.latitude; lastLng = loc.longitude; speedText.text = currentSpeed.toString(); fetchWeather() }
+    private fun fetchWeather() {
+        if (weatherFetched || lastLat == 0.0) return
+        weatherFetched = true
+        thread {
+            try {
+                val wUrl = "https://" + "https://open-meteo.com" + "/v1/forecast?latitude=$lastLat&longitude=$lastLng&current_weather=true"
+                val temp = JSONObject(URL(wUrl).readText()).getJSONObject("current_weather").getDouble("temperature").toInt()
+                handler.post { weatherText.text = "🌡️ $temp°C" }
+            } catch (e: Exception) { weatherFetched = false }
+        }
+    }
+    private fun createMediaBtn(label: String, keyCode: Int) = TextView(this).apply { text = label; textSize = 22f; gravity = Gravity.CENTER; setPadding(24, 6, 24, 6); setOnClickListener { val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager; val t = SystemClock.uptimeMillis(); am.dispatchMediaKeyEvent(KeyEvent(t, t, KeyEvent.ACTION_DOWN, keyCode, 0)); am.dispatchMediaKeyEvent(KeyEvent(t, t, KeyEvent.ACTION_UP, keyCode, 0)) } }
+    private fun createQuickBtn(title: String, colorHex: String, onClick: () -> Unit) = TextView(this).apply { text = title; textSize = 15f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER; background = createCard(colorHex, "#334155"); setPadding(16, 14, 16, 14); layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { setMargins(6, 0, 6, 0) }; setOnClickListener { onClick() } }
+    private fun createCard(fillHex: String, strokeHex: String) = GradientDrawable().apply { shape = GradientDrawable.RECTANGLE; cornerRadius = 24f; setColor(Color.parseColor(fillHex)); setStroke(2, Color.parseColor(strokeHex)) }
+    private fun startClock() { val tf = SimpleDateFormat("HH:mm", Locale.ENGLISH); val df = SimpleDateFormat("EEEE, d MMM", Locale("ar")); handler.post(object : Runnable { override fun run() { val now = Date(); clockText.text = tf.format(now); dateText.text = df.format(now); handler.postDelayed(this, 1000) } }) }
+    private fun loadInstalledApps(gridView: GridView) {
+        val pm = packageManager; val appsList = pm.queryIntentActivities(Intent(Intent.ACTION_MAIN, null).apply { addCategory(Intent.CATEGORY_LAUNCHER) }, 0).filter { it.activityInfo.packageName != packageName }.sortedBy { it.loadLabel(pm).toString() }
+        gridView.adapter = object : BaseAdapter() {
+            override fun getCount() = appsList.size; override fun getItem(pos: Int) = appsList[pos]; override fun getItemId(pos: Int) = pos.toLong()
+            override fun getView(pos: Int, convertView: View?, parent: ViewGroup?): View {
+                val info = appsList[pos]
+                val item = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(8, 10, 8, 10); background = createCard("#1E293B", "#334155") }
+                item.addView(ImageView(this@MainActivity).apply { setImageDrawable(info.loadIcon(pm)); layoutParams = LinearLayout.LayoutParams(80, 80) })
+                item.addView(TextView(this@MainActivity).apply { text = info.loadLabel(pm); textSize = 12f; setTextColor(Color.WHITE); gravity = Gravity.CENTER; maxLines = 1; setPadding(4, 8, 4, 0) })
+                item.setOnClickListener { pm.getLaunchIntentForPackage(info.activityInfo.packageName)?.let { startActivity(it) } }
+                return item
+            }
+        }
+    }
+    override fun onRequestPermissionsResult(rc: Int, p: Array<out String>, gr: IntArray) { if (rc == 101 && gr.isNotEmpty() && gr[0] == PackageManager.PERMISSION_GRANTED) setupGPS() }
+    override fun onBackPressed() {}
+}

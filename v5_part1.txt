@@ -1,0 +1,76 @@
+package com.byd.launcher
+import android.Manifest
+import android.app.Activity
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.location.Location
+import android.location.LocationListener
+import android.location.LocationManager
+import android.media.AudioManager
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.provider.MediaStore
+import android.provider.Settings
+import android.speech.tts.TextToSpeech
+import android.view.Gravity
+import android.view.KeyEvent
+import android.view.View
+import android.view.ViewGroup
+import android.view.WindowManager
+import android.widget.*
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.text.SimpleDateFormat
+import java.util.*
+import kotlin.concurrent.thread
+
+class MainActivity : Activity(), LocationListener {
+    private lateinit var speedText: TextView
+    private lateinit var clockText: TextView
+    private lateinit var dateText: TextView
+    private lateinit var weatherText: TextView
+    private lateinit var statusText: TextView
+    private lateinit var leftPanel: LinearLayout
+    private var tts: TextToSpeech? = null
+    private val handler = Handler(Looper.getMainLooper())
+    private var lastLat = 0.0
+    private var lastLng = 0.0
+    private var currentSpeed = 0
+    private var lastExecutedCmd = ""
+    private var weatherFetched = false
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        window.decorView.systemUiVisibility = (View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY)
+        tts = TextToSpeech(this) { status -> if (status == TextToSpeech.SUCCESS) { tts?.language = Locale("ar") } }
+        val rootLayout = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setBackgroundColor(Color.parseColor("#080B12")); setPadding(28, 20, 28, 20) }
+        leftPanel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; background = createCard("#111827", "#1E293B"); setPadding(20, 18, 20, 18); layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.38f).apply { setMargins(0, 0, 20, 0) } }
+        val topRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT) }
+        clockText = TextView(this).apply { textSize = 38f; setTextColor(Color.WHITE); typeface = Typeface.create("sans-serif-light", Typeface.BOLD); gravity = Gravity.CENTER; setPadding(0, 0, 16, 0) }
+        weatherText = TextView(this).apply { text = "🌤️ إربد"; textSize = 18f; setTextColor(Color.parseColor("#38BDF8")); typeface = Typeface.DEFAULT_BOLD; background = createCard("#0F172A", "#1E293B"); setPadding(14, 8, 14, 8) }
+        topRow.addView(clockText); topRow.addView(weatherText)
+        dateText = TextView(this).apply { textSize = 14f; setTextColor(Color.parseColor("#94A3B8")); gravity = Gravity.CENTER; setPadding(0, 4, 0, 14) }
+        val speedBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; background = createCard("#0F172A", "#06B6D4"); setPadding(16, 16, 16, 16); layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT) }
+        speedText = TextView(this).apply { text = "0"; textSize = 64f; setTextColor(Color.parseColor("#22D3EE")); typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER }
+        val unitText = TextView(this).apply { text = "KM/H"; textSize = 13f; setTextColor(Color.parseColor("#64748B")); typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER }
+        speedBox.addView(speedText); speedBox.addView(unitText)
+        val mediaBox = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; background = createCard("#0F172A", "#334155"); setPadding(10, 10, 10, 10); layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(0, 14, 0, 10) } }
+        mediaBox.addView(createMediaBtn("⏮️", KeyEvent.KEYCODE_MEDIA_PREVIOUS)); mediaBox.addView(createMediaBtn("⏯️", KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)); mediaBox.addView(createMediaBtn("⏭️", KeyEvent.KEYCODE_MEDIA_NEXT))
+        statusText = TextView(this).apply { text = "● السحابة: جاري الاتصال..."; textSize = 13f; setTextColor(Color.parseColor("#F59E0B")); gravity = Gravity.CENTER }
+        leftPanel.addView(topRow); leftPanel.addView(dateText); leftPanel.addView(speedBox); leftPanel.addView(mediaBox); leftPanel.addView(statusText)
+        val rightPanel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = createCard("#111827", "#1E293B"); setPadding(20, 18, 20, 18); layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.62f) }
+        val dockRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; setPadding(0, 0, 0, 14) }
+        dockRow.addView(createQuickBtn("🗺️ الخرائط", "#0284C7") { packageManager.getLaunchIntentForPackage("com.google.android.apps.maps")?.let { startActivity(it) } })
+        dockRow.addView(createQuickBtn("▶️ يوتيوب", "#DC2626") { packageManager.getLaunchIntentForPackage("com.google.android.youtube")?.let { startActivity(it) } })
+        dockRow.addView(createQuickBtn("⚙️ الإعدادات", "#475569") { startActivity(Intent(Settings.ACTION_SETTINGS)) })
+        val gridView = GridView(this).apply { numColumns = 4; verticalSpacing = 18; horizontalSpacing = 14; layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT) }
+        rightPanel.addView(dockRow); rightPanel.addView(gridView); rootLayout.addView(leftPanel); rootLayout.addView(rightPanel); setContentView(rootLayout)
+        startClock(); loadInstalledApps(gridView); setupGPS(); startCloudSync()
+    }
