@@ -8,8 +8,8 @@ android {
         applicationId "com.byd.launcher"
         minSdk 26
         targetSdk 34
-        versionCode 17
-        versionName "17.0"
+        versionCode 18
+        versionName "18.0"
     }
     signingConfigs {
         release {
@@ -30,14 +30,6 @@ android {
     kotlinOptions { jvmTarget = '17' }
 }
 
-repositories {
-    google()
-    mavenCentral()
-    maven { url 'https://jitpack.io' }
-}
-
 dependencies {
     implementation 'org.jetbrains.kotlin:kotlin-stdlib:1.9.10'
-    implementation 'androidx.activity:activity-ktx:1.8.2'
-    implementation 'io.github.sceneview:sceneview:2.0.3'
 }

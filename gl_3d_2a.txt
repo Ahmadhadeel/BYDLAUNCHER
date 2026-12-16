@@ -1,0 +1,56 @@
+class MainActivity : Activity(), LocationListener {
+    private lateinit var speedDial: RedDialView
+    private lateinit var rpmDial: RedDialView
+    private lateinit var car3D: Interactive3DCarView
+    private lateinit var clockText: TextView
+    private lateinit var weatherText: TextView
+    private var tts: TextToSpeech? = null
+    private val handler = Handler(Looper.getMainLooper())
+    private var lastLat = 0.0; private var lastLng = 0.0; private var currentSpeed = 0
+    private var lastExecutedCmd = ""; private var weatherFetched = false
+    private var acOn = false
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        window.decorView.systemUiVisibility = (View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY)
+        tts = TextToSpeech(this) { if (it == TextToSpeech.SUCCESS) tts?.language = Locale("ar") }
+
+        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(Color.parseColor("#050508")); setPadding(18, 12, 18, 12) }
+
+        val topBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(14, 0, 14, 6) }
+        clockText = TextView(this).apply { textSize = 26f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD }
+        weatherText = TextView(this).apply { text = "  •  🌤️ إربد"; textSize = 18f; setTextColor(Color.parseColor("#EF4444")); layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f) }
+        val badge = TextView(this).apply { text = "BYD 360° 3D INTERACTIVE"; textSize = 13f; setTextColor(Color.parseColor("#FCA5A5")); typeface = Typeface.DEFAULT_BOLD; background = pillBg("#1C1917", "#DC2626"); setPadding(16, 8, 16, 8) }
+        topBar.addView(clockText); topBar.addView(weatherText); topBar.addView(badge)
+
+        val cockpit = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f) }
+        speedDial = RedDialView(this, false).apply { layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.28f) }
+
+        val centerBox = RelativeLayout(this).apply { layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.44f) }
+        car3D = Interactive3DCarView(this).apply {
+            layoutParams = RelativeLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+        }
+        centerBox.addView(car3D)
+
+        val hudBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER
+            background = pillBg("#CC121216", "#EF4444"); setPadding(10, 8, 10, 8)
+            layoutParams = RelativeLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                addRule(RelativeLayout.ALIGN_PARENT_BOTTOM); addRule(RelativeLayout.CENTER_HORIZONTAL); setMargins(0, 0, 0, 10)
+            }
+        }
+        hudBar.addView(createHudToggle("🪟 مغلقة") { btn -> car3D.winOpen = !car3D.winOpen; car3D.invalidate(); updateBtn(btn, car3D.winOpen, "🪟 مفتوحة", "🪟 مغلقة"); triggerAction(if (car3D.winOpen) "فتح النوافذ" else "إغلاق النوافذ") })
+        hudBar.addView(createHudToggle("🔒 مقفل") { btn -> car3D.doorsOpen = !car3D.doorsOpen; car3D.invalidate(); updateBtn(btn, car3D.doorsOpen, "🔓 مفتوحة", "🔒 مقفل"); triggerAction(if (car3D.doorsOpen) "فتح الأبواب" else "قفل الأبواب") })
+        hudBar.addView(createHudToggle("💡 مطفأة") { btn -> car3D.lightsOn = !car3D.lightsOn; car3D.invalidate(); updateBtn(btn, car3D.lightsOn, "💡 مضاءة", "💡 مطفأة"); triggerAction(if (car3D.lightsOn) "تشغيل المصابيح" else "إطفاء المصابيح") })
+        hudBar.addView(createHudToggle("❄️ التكييف") { btn -> acOn = !acOn; updateBtn(btn, acOn, "❄️ يعمل", "❄️ متوقف"); triggerAction(if (acOn) "تشغيل التكييف" else "إيقاف التكييف") })
+        centerBox.addView(hudBar)
+
+        rpmDial = RedDialView(this, true).apply { value = 0.8f; layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.28f) }
+        cockpit.addView(speedDial); cockpit.addView(centerBox); cockpit.addView(rpmDial)
+
+        val dock = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; background = pillBg("#121216", "#7F1D1D"); setPadding(12, 8, 12, 8); layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 90) }
+        setupDock(dock)
+
+        root.addView(topBar); root.addView(cockpit); root.addView(dock); setContentView(root)
+        startClock(); setupGPS(); startCloudSync()
+    }
