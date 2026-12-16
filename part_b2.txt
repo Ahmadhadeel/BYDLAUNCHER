@@ -1,0 +1,76 @@
+            "HAN", "QIN_PLUS", "DESTROYER" -> {
+                drawWheels(canvas, cx, baseY, w * 0.25f, h * 0.08f)
+                val body = Path().apply {
+                    moveTo(cx - w * 0.25f, baseY + h * 0.02f); lineTo(cx - w * 0.22f, baseY - h * 0.10f)
+                    lineTo(cx - w * 0.13f, baseY - h * 0.18f); lineTo(cx + w * 0.13f, baseY - h * 0.18f)
+                    lineTo(cx + w * 0.22f, baseY - h * 0.10f); lineTo(cx + w * 0.25f, baseY + h * 0.02f); close()
+                }
+                paint.shader = LinearGradient(0f, baseY - h * 0.18f, 0f, baseY, Color.parseColor("#27272A"), Color.parseColor("#09090B"), Shader.TileMode.CLAMP)
+                canvas.drawPath(body, paint); paint.shader = null
+                paint.color = Color.parseColor("#18181B")
+                canvas.drawPath(Path().apply { moveTo(cx - w * 0.16f, baseY - h * 0.105f); lineTo(cx - w * 0.11f, baseY - h * 0.165f); lineTo(cx + w * 0.11f, baseY - h * 0.165f); lineTo(cx + w * 0.16f, baseY - h * 0.105f); close() }, paint)
+                paint.style = Paint.Style.STROKE; paint.strokeWidth = 7f; paint.color = ledColor
+                canvas.drawLine(cx - w * 0.21f, baseY - h * 0.055f, cx + w * 0.21f, baseY - h * 0.055f, paint)
+                paint.strokeWidth = 3f
+                canvas.drawLine(cx - w * 0.18f, baseY - h * 0.07f, cx - w * 0.14f, baseY - h * 0.04f, paint)
+                canvas.drawLine(cx + w * 0.18f, baseY - h * 0.07f, cx + w * 0.14f, baseY - h * 0.04f, paint)
+            }
+            "OFFROAD" -> {
+                drawWheels(canvas, cx, baseY, w * 0.24f, h * 0.10f)
+                val body = Path().apply {
+                    moveTo(cx - w * 0.23f, baseY + h * 0.01f); lineTo(cx - w * 0.22f, baseY - h * 0.14f)
+                    lineTo(cx - w * 0.18f, baseY - h * 0.24f); lineTo(cx + w * 0.18f, baseY - h * 0.24f)
+                    lineTo(cx + w * 0.22f, baseY - h * 0.14f); lineTo(cx + w * 0.23f, baseY + h * 0.01f); close()
+                }
+                paint.shader = LinearGradient(0f, baseY - h * 0.24f, 0f, baseY, Color.parseColor("#3F3F46"), Color.parseColor("#09090B"), Shader.TileMode.CLAMP)
+                canvas.drawPath(body, paint); paint.shader = null
+                paint.color = Color.parseColor("#18181B")
+                canvas.drawRect(cx - w * 0.15f, baseY - h * 0.22f, cx + w * 0.15f, baseY - h * 0.14f, paint)
+                paint.style = Paint.Style.STROKE; paint.strokeWidth = 7f; paint.color = ledColor
+                canvas.drawLine(cx - w * 0.20f, baseY - h * 0.18f, cx - w * 0.20f, baseY - h * 0.04f, paint)
+                canvas.drawLine(cx + w * 0.20f, baseY - h * 0.18f, cx + w * 0.20f, baseY - h * 0.04f, paint)
+                paint.style = Paint.Style.FILL; paint.color = Color.parseColor("#18181B")
+                canvas.drawRoundRect(RectF(cx - w * 0.085f, baseY - h * 0.15f, cx + w * 0.085f, baseY - h * 0.01f), 14f, 14f, paint)
+                paint.style = Paint.Style.STROKE; paint.strokeWidth = 4f; paint.color = Color.parseColor("#EF4444")
+                canvas.drawRoundRect(RectF(cx - w * 0.085f, baseY - h * 0.15f, cx + w * 0.085f, baseY - h * 0.01f), 14f, 14f, paint)
+            }
+            "COMPACT" -> {
+                drawWheels(canvas, cx, baseY, w * 0.20f, h * 0.08f)
+                val body = Path().apply {
+                    moveTo(cx - w * 0.20f, baseY + h * 0.02f); lineTo(cx - w * 0.18f, baseY - h * 0.11f)
+                    lineTo(cx - w * 0.13f, baseY - h * 0.20f); lineTo(cx + w * 0.13f, baseY - h * 0.20f)
+                    lineTo(cx + w * 0.18f, baseY - h * 0.11f); lineTo(cx + w * 0.20f, baseY + h * 0.02f); close()
+                }
+                paint.shader = LinearGradient(0f, baseY - h * 0.20f, 0f, baseY, Color.parseColor("#3F3F46"), Color.parseColor("#09090B"), Shader.TileMode.CLAMP)
+                canvas.drawPath(body, paint); paint.shader = null
+                paint.color = Color.parseColor("#18181B")
+                canvas.drawPath(Path().apply { moveTo(cx - w * 0.14f, baseY - h * 0.115f); lineTo(cx - w * 0.11f, baseY - h * 0.185f); lineTo(cx + w * 0.11f, baseY - h * 0.185f); lineTo(cx + w * 0.14f, baseY - h * 0.115f); close() }, paint)
+                paint.style = Paint.Style.STROKE; paint.strokeWidth = 6f; paint.color = ledColor
+                canvas.drawLine(cx - w * 0.17f, baseY - h * 0.06f, cx + w * 0.17f, baseY - h * 0.06f, paint)
+            }
+            else -> {
+                drawWheels(canvas, cx, baseY, w * 0.23f, h * 0.09f)
+                val body = Path().apply {
+                    moveTo(cx - w * 0.24f, baseY + h * 0.02f); lineTo(cx - w * 0.21f, baseY - h * 0.11f)
+                    lineTo(cx - w * 0.15f, baseY - h * 0.21f); lineTo(cx + w * 0.15f, baseY - h * 0.21f)
+                    lineTo(cx + w * 0.21f, baseY - h * 0.11f); lineTo(cx + w * 0.24f, baseY + h * 0.02f); close()
+                }
+                paint.shader = LinearGradient(0f, baseY - h * 0.21f, 0f, baseY, Color.parseColor("#3F3F46"), Color.parseColor("#09090B"), Shader.TileMode.CLAMP)
+                canvas.drawPath(body, paint); paint.shader = null
+                paint.style = Paint.Style.STROKE; paint.strokeWidth = 5f; paint.color = Color.parseColor("#EF4444")
+                canvas.drawLine(cx - w * 0.16f, baseY - h * 0.21f, cx + w * 0.16f, baseY - h * 0.21f, paint)
+                paint.style = Paint.Style.FILL; paint.color = Color.parseColor("#18181B")
+                canvas.drawPath(Path().apply { moveTo(cx - w * 0.17f, baseY - h * 0.115f); lineTo(cx - w * 0.13f, baseY - h * 0.195f); lineTo(cx + w * 0.13f, baseY - h * 0.195f); lineTo(cx + w * 0.17f, baseY - h * 0.115f); close() }, paint)
+                paint.style = Paint.Style.STROKE; paint.strokeWidth = 8f; paint.color = ledColor
+                canvas.drawLine(cx - w * 0.20f, baseY - h * 0.06f, cx + w * 0.20f, baseY - h * 0.06f, paint)
+            }
+        }
+        paint.style = Paint.Style.FILL
+    }
+
+    private fun drawWheels(canvas: Canvas, cx: Float, baseY: Float, offsetW: Float, wheelH: Float) {
+        paint.style = Paint.Style.FILL; paint.color = Color.parseColor("#09090B")
+        canvas.drawRoundRect(RectF(cx - offsetW, baseY - wheelH * 0.4f, cx - offsetW + w * 0.065f, baseY + wheelH * 0.6f), 8f, 8f, paint)
+        canvas.drawRoundRect(RectF(cx + offsetW - w * 0.065f, baseY - wheelH * 0.4f, cx + offsetW, baseY + wheelH * 0.6f), 8f, 8f, paint)
+    }
+}

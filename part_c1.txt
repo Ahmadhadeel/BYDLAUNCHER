@@ -1,0 +1,57 @@
+class MainActivity : Activity(), LocationListener {
+    private lateinit var speedDial: RedDialView
+    private lateinit var rpmDial: RedDialView
+    private lateinit var road3D: Road3DView
+    private lateinit var clockText: TextView
+    private lateinit var weatherText: TextView
+    private lateinit var statusText: TextView
+    private lateinit var carSelectBtn: TextView
+    private var tts: TextToSpeech? = null
+    private val handler = Handler(Looper.getMainLooper())
+    private var lastLat = 0.0; private var lastLng = 0.0; private var currentSpeed = 0
+    private var lastBearing = -1f; private var lastExecutedCmd = ""; private var weatherFetched = false
+
+    private val bydModels = listOf(
+        "BYD Song Plus DM-i / EV" to "SONG_PLUS", "BYD Seal EV / DM-i" to "SEAL", "BYD Seal 06 GT" to "SEAL_GT",
+        "BYD Seal U" to "SONG_PLUS", "BYD Sealion 07" to "SONG_PLUS", "BYD Han EV / DM-i" to "HAN",
+        "BYD Tang EV / DM-p" to "SONG_PLUS", "BYD Qin Plus DM-i / EV" to "QIN_PLUS", "BYD Qin L DM-i" to "QIN_L",
+        "BYD Yuan Plus (Atto 3)" to "SONG_PLUS", "BYD Yuan Up" to "COMPACT", "BYD Dolphin" to "COMPACT",
+        "BYD Seagull" to "COMPACT", "BYD Song Pro DM-i" to "SONG_PLUS", "BYD Song L" to "SONG_PLUS",
+        "BYD Destroyer 05" to "DESTROYER", "BYD Frigate 07" to "SONG_PLUS", "BYD Yangwang U8" to "OFFROAD",
+        "BYD Fangchengbao Bao 5" to "OFFROAD", "BYD Denza D9" to "OFFROAD"
+    )
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        window.decorView.systemUiVisibility = (View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY)
+        tts = TextToSpeech(this) { if (it == TextToSpeech.SUCCESS) tts?.language = Locale("ar") }
+
+        val prefs = getSharedPreferences("byd_prefs", Context.MODE_PRIVATE)
+        val savedName = prefs.getString("car_name", "BYD Song Plus DM-i / EV") ?: "BYD Song Plus DM-i / EV"
+        val savedKey = prefs.getString("car_key", "SONG_PLUS") ?: "SONG_PLUS"
+
+        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(Color.parseColor("#050508")); setPadding(20, 14, 20, 14) }
+        val topBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(14, 0, 14, 8) }
+        clockText = TextView(this).apply { textSize = 26f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD }
+        weatherText = TextView(this).apply { text = "  •  🌤️ إربد"; textSize = 18f; setTextColor(Color.parseColor("#EF4444")); layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f) }
+        carSelectBtn = TextView(this).apply {
+            text = "🚗 $savedName ▾"; textSize = 14f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD
+            background = pillBg("#1C1917", "#DC2626"); setPadding(18, 10, 18, 10); setOnClickListener { showCarSelector() }
+        }
+        topBar.addView(clockText); topBar.addView(weatherText); topBar.addView(carSelectBtn)
+
+        val cockpit = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f) }
+        speedDial = RedDialView(this, false).apply { layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.32f) }
+        val centerBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.36f) }
+        road3D = Road3DView(this).apply { modelKey = savedKey; layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f) }
+        statusText = TextView(this).apply { text = "● السحابة: متصل ومؤمّن"; textSize = 13f; setTextColor(Color.parseColor("#EF4444")); gravity = Gravity.CENTER; setPadding(4, 6, 4, 8) }
+        centerBox.addView(road3D); centerBox.addView(statusText)
+        rpmDial = RedDialView(this, true).apply { value = 0.8f; layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.32f) }
+        cockpit.addView(speedDial); cockpit.addView(centerBox); cockpit.addView(rpmDial)
+
+        val dock = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; background = pillBg("#121216", "#7F1D1D"); setPadding(12, 8, 12, 8); layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 96) }
+        setupDock(dock)
+
+        root.addView(topBar); root.addView(cockpit); root.addView(dock); setContentView(root)
+        startClock(); setupGPS(); startCloudSync()
+    }
