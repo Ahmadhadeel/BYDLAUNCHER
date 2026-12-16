@@ -154,38 +154,27 @@ class MainActivity : Activity(), LocationListener {
     private var lastLat = 0.0; private var lastLng = 0.0; private var currentSpeed = 0
     private var lastBearing = -1f; private var lastExecutedCmd = ""; private var weatherFetched = false
 
-    private val wikimedia = "https://" + "upload.wikimedia.org" + "/wikipedia/commons/thumb/"
     private val bydModels = listOf(
-        "BYD Song Plus DM-i / EV" to "${wikimedia}5/5e/BYD_Song_Plus_DM-i_002.jpg/640px-BYD_Song_Plus_DM-i_002.jpg",
-        "BYD Seal EV / DM-i" to "${wikimedia}3/3a/BYD_Seal_002.jpg/640px-BYD_Seal_002.jpg",
-        "BYD Seal 06 GT" to "${wikimedia}9/90/BYD_Seal_06_GT_001.jpg/640px-BYD_Seal_06_GT_001.jpg",
-        "BYD Seal U" to "${wikimedia}d/d4/BYD_Seal_U_IAA_2023_1X7A0500.jpg/640px-BYD_Seal_U_IAA_2023_1X7A0500.jpg",
-        "BYD Sealion 07" to "${wikimedia}1/1a/BYD_Sealion_07_EV_001.jpg/640px-BYD_Sealion_07_EV_001.jpg",
-        "BYD Han EV / DM-i" to "${wikimedia}8/82/BYD_Han_EV_002.jpg/640px-BYD_Han_EV_002.jpg",
-        "BYD Tang EV / DM-p" to "${wikimedia}2/29/BYD_Tang_EV_002.jpg/640px-BYD_Tang_EV_002.jpg",
-        "BYD Qin Plus DM-i / EV" to "${wikimedia}f/f3/BYD_Qin_Plus_DM-i_002.jpg/640px-BYD_Qin_Plus_DM-i_002.jpg",
-        "BYD Qin L DM-i" to "${wikimedia}c/c6/BYD_Qin_L_DM-i_001.jpg/640px-BYD_Qin_L_DM-i_001.jpg",
-        "BYD Yuan Plus (Atto 3)" to "${wikimedia}a/a2/BYD_Atto_3_002.jpg/640px-BYD_Atto_3_002.jpg",
-        "BYD Yuan Up" to "${wikimedia}0/05/BYD_Yuan_Up_001.jpg/640px-BYD_Yuan_Up_001.jpg",
-        "BYD Dolphin" to "${wikimedia}e/e0/BYD_Dolphin_002.jpg/640px-BYD_Dolphin_002.jpg",
-        "BYD Seagull" to "${wikimedia}4/4b/BYD_Seagull_002.jpg/640px-BYD_Seagull_002.jpg",
-        "BYD Song Pro DM-i" to "${wikimedia}7/7d/BYD_Song_Pro_DM-i_001.jpg/640px-BYD_Song_Pro_DM-i_001.jpg",
-        "BYD Song L" to "${wikimedia}6/62/BYD_Song_L_001.jpg/640px-BYD_Song_L_001.jpg",
-        "BYD Destroyer 05" to "${wikimedia}2/2c/BYD_Destroyer_05_002.jpg/640px-BYD_Destroyer_05_002.jpg",
-        "BYD Frigate 07" to "${wikimedia}b/b3/BYD_Frigate_07_002.jpg/640px-BYD_Frigate_07_002.jpg",
-        "BYD Yangwang U8" to "${wikimedia}f/f8/Yangwang_U8_002.jpg/640px-Yangwang_U8_002.jpg",
-        "BYD Fangchengbao Bao 5" to "${wikimedia}a/a7/Fangchengbao_Bao_5_001.jpg/640px-Fangchengbao_Bao_5_001.jpg",
-        "BYD Denza D9" to "${wikimedia}4/47/Denza_D9_002.jpg/640px-Denza_D9_002.jpg"
-    )
-
-    override fun onCreate(savedInstanceState: Bundle?) {
+        "BYD Song Plus DM-i / EV" to "song_plus.jpg",
+        "BYD Seal EV / DM-i" to "seal.jpg",
+        "BYD Seal 06 GT" to "seal_gt.jpg",
+        "BYD Han EV / DM-i" to "han.jpg",
+        "BYD Tang EV / DM-p" to "tang.jpg",
+        "BYD Qin Plus DM-i / EV" to "qin_plus.jpg",
+        "BYD Yuan Plus (Atto 3)" to "atto3.jpg",
+        "BYD Dolphin" to "dolphin.jpg",
+        "BYD Seagull" to "seagull.jpg",
+        "BYD Yangwang U8" to "u8.jpg",
+        "BYD Fangchengbao Bao 5" to "bao5.jpg",
+        "BYD Denza D9" to "denza_d9.jpg"
+    )    override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.decorView.systemUiVisibility = (View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY)
         tts = TextToSpeech(this) { if (it == TextToSpeech.SUCCESS) tts?.language = Locale("ar") }
 
         val prefs = getSharedPreferences("byd_prefs", Context.MODE_PRIVATE)
         val savedName = prefs.getString("car_name", bydModels[0].first) ?: bydModels[0].first
-        val savedUrl = prefs.getString("car_url", bydModels[0].second) ?: bydModels[0].second
+        val savedUrl = prefs.getString("car_file", "song_plus.jpg") ?: "song_plus.jpg"
 
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(Color.parseColor("#050508")); setPadding(20, 14, 20, 14) }
         val topBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(14, 0, 14, 8) }
@@ -213,16 +202,13 @@ class MainActivity : Activity(), LocationListener {
         loadCarPhoto(savedUrl)
         startClock(); setupGPS(); startCloudSync()
     }
-    private fun loadCarPhoto(imgUrl: String) {
-        road3D.carBitmap = null
-        thread {
-            try {
-                val conn = URL(imgUrl).openConnection() as HttpURLConnection
-                conn.setRequestProperty("User-Agent", "BYDLauncher/1.0")
-                conn.connectTimeout = 6000
-                val bmp = BitmapFactory.decodeStream(conn.inputStream)
-                if (bmp != null) handler.post { road3D.carBitmap = bmp }
-            } catch (e: Exception) {}
+    private fun loadCarPhoto(fileName: String) {
+        try {
+            assets.open("cars/$fileName").use { stream ->
+                road3D.carBitmap = BitmapFactory.decodeStream(stream)
+            }
+        } catch (e: Exception) {
+            road3D.carBitmap = null
         }
     }
 
@@ -232,7 +218,7 @@ class MainActivity : Activity(), LocationListener {
             val (name, url) = bydModels[which]
             carSelectBtn.text = "🚗 $name ▾"
             loadCarPhoto(url)
-            getSharedPreferences("byd_prefs", Context.MODE_PRIVATE).edit().putString("car_name", name).putString("car_url", url).apply()
+            getSharedPreferences("byd_prefs", Context.MODE_PRIVATE).edit().putString("car_name", name).putString("car_file", url).apply()
         }.show()
     }
 
