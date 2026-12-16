@@ -1,0 +1,68 @@
+package com.byd.launcher
+
+import android.Manifest
+import android.app.Activity
+import android.app.AlertDialog
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.*
+import android.graphics.drawable.GradientDrawable
+import android.location.Location
+import android.location.LocationListener
+import android.location.LocationManager
+import android.media.AudioManager
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.provider.MediaStore
+import android.provider.Settings
+import android.speech.tts.TextToSpeech
+import android.view.*
+import android.widget.*
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.text.SimpleDateFormat
+import java.util.*
+import kotlin.concurrent.thread
+
+class CarVisualView(context: Context) : View(context) {
+    var isGuarding = false
+        set(value) { field = value; invalidate() }
+    private val bodyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 5f; color = Color.parseColor("#38BDF8") }
+    private val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL; color = Color.parseColor("#1A38BDF8") }
+    private val roadPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 3f; color = Color.parseColor("#334155") }
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        val w = width.toFloat(); val h = height.toFloat()
+        if (w <= 0 || h <= 0) return
+        val accent = if (isGuarding) Color.parseColor("#EF4444") else Color.parseColor("#22D3EE")
+        bodyPaint.color = accent
+        glowPaint.color = Color.argb(35, Color.red(accent), Color.green(accent), Color.blue(accent))
+
+        // خطوط الطريق المنظورية
+        canvas.drawLine(w * 0.15f, h * 0.85f, w * 0.35f, h * 0.45f, roadPaint)
+        canvas.drawLine(w * 0.85f, h * 0.85f, w * 0.65f, h * 0.45f, roadPaint)
+
+        // هالة إضاءة تحت السيارة
+        canvas.drawOval(RectF(w * 0.22f, h * 0.62f, w * 0.78f, h * 0.78f), glowPaint)
+
+        // هيكل سيارة BYD SUV انسيابي
+        val path = Path().apply {
+            moveTo(w * 0.25f, h * 0.65f)
+            lineTo(w * 0.28f, h * 0.50f)
+            quadTo(w * 0.38f, h * 0.35f, w * 0.62f, h * 0.35f)
+            lineTo(w * 0.72f, h * 0.50f)
+            lineTo(w * 0.75f, h * 0.65f)
+            close()
+        }
+        canvas.drawPath(path, bodyPaint)
+
+        // مصابيح LED أمامية متصلة (هوية BYD)
+        val ledPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; strokeWidth = 6f; strokeCap = Paint.Cap.ROUND }
+        canvas.drawLine(w * 0.30f, h * 0.56f, w * 0.70f, h * 0.56f, ledPaint)
+    }
+}

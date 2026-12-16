@@ -1,0 +1,75 @@
+class MainActivity : Activity(), LocationListener {
+    private lateinit var speedText: TextView
+    private lateinit var clockText: TextView
+    private lateinit var dateText: TextView
+    private lateinit var weatherText: TextView
+    private lateinit var statusText: TextView
+    private lateinit var carVisual: CarVisualView
+    private var tts: TextToSpeech? = null
+    private val handler = Handler(Looper.getMainLooper())
+    private var lastLat = 0.0; private var lastLng = 0.0; private var currentSpeed = 0
+    private var lastExecutedCmd = ""; private var weatherFetched = false
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        window.decorView.systemUiVisibility = (View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY)
+        tts = TextToSpeech(this) { if (it == TextToSpeech.SUCCESS) tts?.language = Locale("ar") }
+
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(Color.parseColor("#060913"), Color.parseColor("#0F172A"), Color.parseColor("#060913")))
+            setPadding(24, 18, 24, 18)
+        }
+
+        val cardsRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f).apply { setMargins(0, 0, 0, 16) }
+        }
+
+        val leftCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
+            background = glassCard("#1A1E293B", "#38BDF8"); setPadding(18, 18, 18, 18)
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.30f).apply { setMargins(0, 0, 14, 0) }
+        }
+        clockText = TextView(this).apply { textSize = 42f; setTextColor(Color.WHITE); typeface = Typeface.create("sans-serif-light", Typeface.BOLD); gravity = Gravity.CENTER }
+        dateText = TextView(this).apply { textSize = 14f; setTextColor(Color.parseColor("#94A3B8")); gravity = Gravity.CENTER; setPadding(0, 2, 0, 12) }
+        weatherText = TextView(this).apply { text = "🌤️ إربد"; textSize = 18f; setTextColor(Color.parseColor("#38BDF8")); typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER; setPadding(0, 0, 0, 16) }
+        speedText = TextView(this).apply { text = "0"; textSize = 68f; setTextColor(Color.parseColor("#22D3EE")); typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER }
+        val kmhLbl = TextView(this).apply { text = "KM/H"; textSize = 13f; setTextColor(Color.parseColor("#64748B")); gravity = Gravity.CENTER }
+        leftCard.addView(clockText); leftCard.addView(dateText); leftCard.addView(weatherText); leftCard.addView(speedText); leftCard.addView(kmhLbl)
+
+        val centerCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
+            background = glassCard("#140F172A", "#334155"); setPadding(16, 16, 16, 16)
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.40f).apply { setMargins(0, 0, 14, 0) }
+        }
+        val titleCar = TextView(this).apply { text = "BYD SONG PLUS • PRO"; textSize = 14f; setTextColor(Color.parseColor("#94A3B8")); typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER }
+        carVisual = CarVisualView(this).apply { layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f) }
+        statusText = TextView(this).apply { text = "● السحابة: متصل ومؤمّن"; textSize = 14f; setTextColor(Color.parseColor("#10B981")); gravity = Gravity.CENTER; setPadding(8, 8, 8, 8) }
+        centerCard.addView(titleCar); centerCard.addView(carVisual); centerCard.addView(statusText)
+
+        val rightCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
+            background = glassCard("#1A1E293B", "#334155"); setPadding(18, 18, 18, 18)
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.30f)
+        }
+        val mediaTitle = TextView(this).apply { text = "🎵 الوسائط والملاحة"; textSize = 16f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER; setPadding(0, 0, 0, 16) }
+        val mediaRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; setPadding(0, 0, 0, 20) }
+        mediaRow.addView(mediaBtn("⏮️", KeyEvent.KEYCODE_MEDIA_PREVIOUS))
+        mediaRow.addView(mediaBtn("⏯️", KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE))
+        mediaRow.addView(mediaBtn("⏭️", KeyEvent.KEYCODE_MEDIA_NEXT))
+        val navBtn = quickPill("🗺️ خرائط جوجل", "#0284C7") { packageManager.getLaunchIntentForPackage("com.google.android.apps.maps")?.let { startActivity(it) } }
+        val ytBtn = quickPill("▶️ يوتيوب", "#DC2626") { packageManager.getLaunchIntentForPackage("com.google.android.youtube")?.let { startActivity(it) } }
+        rightCard.addView(mediaTitle); rightCard.addView(mediaRow); rightCard.addView(navBtn); rightCard.addView(ytBtn)
+
+        cardsRow.addView(leftCard); cardsRow.addView(centerCard); cardsRow.addView(rightCard)
+
+        val dockBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER
+            background = glassCard("#261E293B", "#475569"); setPadding(16, 10, 16, 10)
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 110)
+        }
+        setupDock(dockBar)
+        root.addView(cardsRow); root.addView(dockBar); setContentView(root)
+        startClock(); setupGPS(); startCloudSync()
+    }
