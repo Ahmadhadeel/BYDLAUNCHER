@@ -10,6 +10,18 @@ android {
         versionCode 3
         versionName "3.0"
     }
+        signingConfigs {
+        release {
+            storeFile file("byd_key.jks")
+            storePassword "byd123456"
+            keyAlias "bydkey"
+            keyPassword "byd123456"
+        }
+    }
+    buildTypes {
+        debug { signingConfig signingConfigs.release }
+        release { signingConfig signingConfigs.release }
+    }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
