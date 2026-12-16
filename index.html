@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BYD Remote Control</title>
+<style>
+  body { background:#080B12; color:#fff; font-family:system-ui,-apple-system,sans-serif; margin:0; padding:20px; display:flex; flex-direction:column; align-items:center; }
+  .card { background:#111827; border:1px solid #1E293B; border-radius:20px; padding:20px; width:100%; max-width:420px; margin-bottom:16px; box-sizing:border-box; }
+  h2 { margin:0 0 12px; color:#22D3EE; font-size:20px; text-align:center; }
+  .status { display:flex; justify-content:space-around; text-align:center; margin-top:10px; }
+  .val { font-size:26px; font-weight:bold; color:#10B981; }
+  .lbl { font-size:12px; color:#94A3B8; }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  button { background:#1E293B; color:#fff; border:1px solid #334155; border-radius:16px; padding:18px 10px; font-size:15px; font-weight:bold; cursor:pointer; transition:0.2s; }
+  button:active { background:#06B6D4; color:#000; transform:scale(0.97); }
+  .danger { border-color:#EF4444; color:#FCA5A5; }
+  #msg { text-align:center; color:#38BDF8; font-size:13px; margin-top:12px; min-height:20px; }
+</style>
+</head>
+<body>
+  <div class="card">
+    <h2>🚗 لوحة تحكم BYD عن بُعد</h2>
+    <div class="status">
+      <div><div class="val" id="conn">جاري الفحص</div><div class="lbl">حالة الاتصال</div></div>
+      <div><div class="val" id="spd">0</div><div class="lbl">السرعة KM/H</div></div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="grid">
+      <button onclick="sendCmd('تفعيل وضع الحراسة 🛡️')">🛡️ وضع الحراسة</button>
+      <button onclick="sendCmd('تشغيل التكييف المسبق ❄️')">❄️ تشغيل التكييف</button>
+      <button onclick="sendCmd('قفل الأبواب والنوافذ 🔒')">🔒 قفل السيارة</button>
+      <button onclick="sendCmd('تنبيه صوتي ومصابيح 📢')">📢 تنبيه ومصابيح</button>
+      <button class="danger" style="grid-column:span 2" onclick="sendCmd('')">✖️ مسح الأمر الحالي</button>
+    </div>
+    <div id="msg">اضغط أي زر لإرسال الأمر فوراً للسيارة</div>
+  </div>
+<script>
+  const db = "https://" + "byd-remote-default-rtdb" + ".firebaseio.com";
+  function sendCmd(cmd) {
+    fetch(db + "/car/command.json", { method: "PUT", body: JSON.stringify(cmd) })
+      .then(() => { document.getElementById("msg").innerText = cmd ? "✅ تم إرسال: " + cmd : "تم مسح الأمر"; });
+  }
+  setInterval(() => {
+    fetch(db + "/car/status.json").then(r => r.json()).then(d => {
+      if(d) {
+        document.getElementById("conn").innerText = d.online ? "متصل 🟢" : "غير متصل";
+        document.getElementById("spd").innerText = d.speed || 0;
+      }
+    });
+  }, 2500);
+</script>
+</body>
+</html>
