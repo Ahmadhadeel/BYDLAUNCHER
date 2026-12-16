@@ -1,8 +1,8 @@
 buildscript {
-    repositories { google(); mavenCentral() }
+    repositories { google(); maven { url "https://https://googleapis.com/maven2" }; mavenCentral() }
     dependencies {
-        classpath 'com.android.tools.build:gradle:8.1.4'
-        classpath 'org.jetbrains.kotlin:kotlin-gradle-plugin:1.9.10'
+        classpath "com.android.tools.build:gradle:8.1.4"
+        classpath "org.jetbrains.kotlin:kotlin-gradle-plugin:1.9.10"
     }
 }
-allprojects { repositories { google(); mavenCentral() } }
+allprojects { repositories { google(); maven { url "https://https://googleapis.com/maven2" }; mavenCentral() } }
