@@ -1,0 +1,2 @@
+rootProject.name = "BYDLauncher"
+include ':app'
