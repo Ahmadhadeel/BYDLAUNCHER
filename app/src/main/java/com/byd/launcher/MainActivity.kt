@@ -1,4 +1,5 @@
 package com.byd.launcher
+
 import android.Manifest
 import android.app.Activity
 import android.content.Context
@@ -22,6 +23,7 @@ import java.net.URL
 import java.text.SimpleDateFormat
 import java.util.*
 import kotlin.concurrent.thread
+
 class MainActivity : Activity(), LocationListener {
     private lateinit var speedText: TextView
     private lateinit var clockText: TextView
@@ -53,6 +55,7 @@ class MainActivity : Activity(), LocationListener {
         rightPanel.addView(appsHeader); rightPanel.addView(gridView); rootLayout.addView(leftPanel); rootLayout.addView(rightPanel); setContentView(rootLayout)
         startClock(); loadInstalledApps(gridView); setupGPS(); startCloudSync()
     }
+
     private fun startCloudSync() {
         thread {
             while (true) {
