@@ -1,0 +1,78 @@
+class CenterRoadView(context: Context) : View(context) {
+    var isGuarding = false; var isDayMode = false
+    private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        val w = width.toFloat(); val h = height.toFloat()
+        if (w <= 0 || h <= 0) return
+        p.style = Paint.Style.STROKE; p.strokeWidth = 4f
+        p.color = if (isDayMode) Color.parseColor("#94A3B8") else Color.parseColor("#334155")
+        canvas.drawLine(w * 0.12f, h * 0.90f, w * 0.36f, h * 0.35f, p)
+        canvas.drawLine(w * 0.88f, h * 0.90f, w * 0.64f, h * 0.35f, p)
+
+        val accent = if (isGuarding) Color.parseColor("#EF4444") else if (isDayMode) Color.parseColor("#0284C7") else Color.parseColor("#22D3EE")
+        p.style = Paint.Style.FILL; p.color = Color.argb(40, Color.red(accent), Color.green(accent), Color.blue(accent))
+        canvas.drawOval(RectF(w * 0.18f, h * 0.62f, w * 0.82f, h * 0.82f), p)
+
+        p.style = Paint.Style.STROKE; p.strokeWidth = 6f; p.color = accent
+        val car = Path().apply {
+            moveTo(w * 0.22f, h * 0.66f); lineTo(w * 0.26f, h * 0.46f)
+            quadTo(w * 0.38f, h * 0.26f, w * 0.62f, h * 0.26f)
+            lineTo(w * 0.74f, h * 0.46f); lineTo(w * 0.78f, h * 0.66f); close()
+        }
+        canvas.drawPath(car, p)
+        p.color = if (isDayMode) Color.parseColor("#0284C7") else Color.WHITE
+        canvas.drawLine(w * 0.28f, h * 0.54f, w * 0.72f, h * 0.54f, p)
+    }
+}
+
+class MainActivity : Activity(), LocationListener {
+    private lateinit var speedDial: SingleDialView
+    private lateinit var rpmDial: SingleDialView
+    private lateinit var centerCar: CenterRoadView
+    private lateinit var rootLayout: LinearLayout
+    private lateinit var clockText: TextView
+    private lateinit var weatherText: TextView
+    private lateinit var statusText: TextView
+    private lateinit var themeBtn: TextView
+    private var isDay = false
+    private var tts: TextToSpeech? = null
+    private val handler = Handler(Looper.getMainLooper())
+    private var lastLat = 0.0; private var lastLng = 0.0; private var currentSpeed = 0
+    private var lastExecutedCmd = ""; private var weatherFetched = false
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        window.decorView.systemUiVisibility = (View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY)
+        tts = TextToSpeech(this) { if (it == TextToSpeech.SUCCESS) tts?.language = Locale("ar") }
+
+        rootLayout = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(Color.parseColor("#060913")); setPadding(20, 14, 20, 14) }
+
+        val topBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(12, 0, 12, 8) }
+        clockText = TextView(this).apply { textSize = 26f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD }
+        weatherText = TextView(this).apply { text = "  •  🌤️ إربد"; textSize = 18f; setTextColor(Color.parseColor("#38BDF8")); layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f) }
+        themeBtn = TextView(this).apply {
+            text = "☀️ وضع نهاري"; textSize = 14f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD
+            background = pillBg("#1E293B", "#38BDF8"); setPadding(18, 10, 18, 10)
+            setOnClickListener { toggleTheme() }
+        }
+        topBar.addView(clockText); topBar.addView(weatherText); topBar.addView(themeBtn)
+
+        val cockpit = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f) }
+        speedDial = SingleDialView(this, false).apply { layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.34f) }
+
+        val centerBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.32f) }
+        centerCar = CenterRoadView(this).apply { layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f) }
+        statusText = TextView(this).apply { text = "● السحابة: متصل ومؤمّن"; textSize = 13f; setTextColor(Color.parseColor("#10B981")); gravity = Gravity.CENTER; setPadding(4, 4, 4, 8) }
+        centerBox.addView(centerCar); centerBox.addView(statusText)
+
+        rpmDial = SingleDialView(this, true).apply { value = 0.8f; layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.34f) }
+        cockpit.addView(speedDial); cockpit.addView(centerBox); cockpit.addView(rpmDial)
+
+        val dock = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; background = pillBg("#1E293B", "#334155"); setPadding(12, 8, 12, 8); layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 96) }
+        setupDock(dock)
+
+        rootLayout.addView(topBar); rootLayout.addView(cockpit); rootLayout.addView(dock)
+        setContentView(rootLayout)
+        startClock(); setupGPS(); startCloudSync()
+    }
