@@ -167,14 +167,16 @@ class MainActivity : Activity(), LocationListener {
         "BYD Yangwang U8" to "u8.jpg",
         "BYD Fangchengbao Bao 5" to "bao5.jpg",
         "BYD Denza D9" to "denza_d9.jpg"
-    )    override fun onCreate(savedInstanceState: Bundle?) {
+    )
+
+    override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.decorView.systemUiVisibility = (View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY)
         tts = TextToSpeech(this) { if (it == TextToSpeech.SUCCESS) tts?.language = Locale("ar") }
 
         val prefs = getSharedPreferences("byd_prefs", Context.MODE_PRIVATE)
         val savedName = prefs.getString("car_name", bydModels[0].first) ?: bydModels[0].first
-        val savedUrl = prefs.getString("car_file", "song_plus.jpg") ?: "song_plus.jpg"
+        val savedUrl = prefs.getString("car_url", bydModels[0].second) ?: bydModels[0].second
 
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(Color.parseColor("#050508")); setPadding(20, 14, 20, 14) }
         val topBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(14, 0, 14, 8) }
@@ -202,14 +204,10 @@ class MainActivity : Activity(), LocationListener {
         loadCarPhoto(savedUrl)
         startClock(); setupGPS(); startCloudSync()
     }
-    private fun loadCarPhoto(fileName: String) {
+    private fun loadCarPhoto(imgUrl: String) {
         try {
-            assets.open("cars/$fileName").use { stream ->
-                road3D.carBitmap = BitmapFactory.decodeStream(stream)
-            }
-        } catch (e: Exception) {
-            road3D.carBitmap = null
-        }
+            assets.open("cars/$imgUrl").use { road3D.carBitmap = BitmapFactory.decodeStream(it) }
+        } catch (e: Exception) { road3D.carBitmap = null }
     }
 
     private fun showCarSelector() {
@@ -218,7 +216,7 @@ class MainActivity : Activity(), LocationListener {
             val (name, url) = bydModels[which]
             carSelectBtn.text = "🚗 $name ▾"
             loadCarPhoto(url)
-            getSharedPreferences("byd_prefs", Context.MODE_PRIVATE).edit().putString("car_name", name).putString("car_file", url).apply()
+            getSharedPreferences("byd_prefs", Context.MODE_PRIVATE).edit().putString("car_name", name).putString("car_url", url).apply()
         }.show()
     }
 
@@ -289,7 +287,7 @@ class MainActivity : Activity(), LocationListener {
             }
             lastBearing = loc.bearing
         }
-        if (!weatherFetched && lastLat != 0.0) { weatherFetched = true; thread { try { val wUrl = "https://" + "api." + "open-meteo.com" + "/v1/forecast?latitude=$lastLat&longitude=$lastLng&current_weather=true"; val temp = JSONObject(URL(wUrl).readText()).getJSONObject("current_weather").getDouble("temperature").toInt(); handler.post { weatherText.text = "  •  🌡️ $temp°C" } } catch (e: Exception) { weatherFetched = false } } }
+        if (!weatherFetched && lastLat != 0.0) { weatherFetched = true; thread { try { val wUrl = "https://" + "https://open-meteo.com" + "/v1/forecast?latitude=$lastLat&longitude=$lastLng&current_weather=true"; val temp = JSONObject(URL(wUrl).readText()).getJSONObject("current_weather").getDouble("temperature").toInt(); handler.post { weatherText.text = "  •  🌡️ $temp°C" } } catch (e: Exception) { weatherFetched = false } } }
     }
 
     override fun onRequestPermissionsResult(rc: Int, p: Array<out String>, gr: IntArray) { if (rc == 101 && gr.isNotEmpty() && gr[0] == PackageManager.PERMISSION_GRANTED) setupGPS() }
