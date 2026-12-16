@@ -11,11 +11,9 @@ import android.graphics.drawable.GradientDrawable
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
-import android.media.AudioManager
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.os.SystemClock
 import android.provider.MediaStore
 import android.speech.tts.TextToSpeech
 import android.view.*
@@ -30,13 +28,11 @@ import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.sin
 
-class SingleDialView(context: Context, private val isRpm: Boolean) : View(context) {
+class RedDialView(context: Context, private val isRpm: Boolean) : View(context) {
     var value: Float = 0f
         set(v) { field = v; invalidate() }
-    var isDayMode: Boolean = false
-        set(v) { field = v; invalidate() }
 
-    private val bgArc = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }
+    private val bgArc = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; color = Color.parseColor("#1C1917") }
     private val valArc = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }
     private val tickPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeCap = Paint.Cap.ROUND }
     private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; typeface = Typeface.DEFAULT_BOLD }
@@ -49,14 +45,8 @@ class SingleDialView(context: Context, private val isRpm: Boolean) : View(contex
         val maxVal = if (isRpm) 8f else 240f
 
         bgArc.strokeWidth = size * 0.055f
-        bgArc.color = if (isDayMode) Color.parseColor("#CBD5E1") else Color.parseColor("#1E293B")
         valArc.strokeWidth = size * 0.055f
-        valArc.color = when {
-            isRpm && value > 6f -> Color.parseColor("#EF4444")
-            isRpm -> Color.parseColor("#F59E0B")
-            isDayMode -> Color.parseColor("#0284C7")
-            else -> Color.parseColor("#22D3EE")
-        }
+        valArc.color = if (isRpm) Color.parseColor("#F97316") else Color.parseColor("#EF4444")
 
         val rect = RectF(cx - r, cy - r, cx + r, cy + r)
         canvas.drawArc(rect, 135f, 270f, false, bgArc)
@@ -70,116 +60,179 @@ class SingleDialView(context: Context, private val isRpm: Boolean) : View(contex
             val major = if (isRpm) i % 2 == 0 else i % 4 == 0
             val sR = r + size * 0.038f; val eR = r + size * (if (major) 0.068f else 0.05f)
             tickPaint.strokeWidth = size * (if (major) 0.009f else 0.004f)
-            tickPaint.color = if (isDayMode) Color.parseColor("#475569") else Color.parseColor("#64748B")
+            tickPaint.color = Color.parseColor("#7F1D1D")
             canvas.drawLine((cx + sR * cos(rad)).toFloat(), (cy + sR * sin(rad)).toFloat(), (cx + eR * cos(rad)).toFloat(), (cy + eR * sin(rad)).toFloat(), tickPaint)
             if (major) {
                 val tR = r + size * 0.115f
-                textPaint.color = if (isDayMode) Color.parseColor("#0F172A") else Color.parseColor("#E2E8F0")
+                textPaint.color = Color.parseColor("#FCA5A5")
                 val lbl = if (isRpm) (i / 2).toString() else (i * 10).toString()
                 canvas.drawText(lbl, (cx + tR * cos(rad)).toFloat(), (cy + tR * sin(rad)).toFloat() + textPaint.textSize * 0.35f, textPaint)
             }
         }
 
-        textPaint.textSize = size * 0.22f
-        textPaint.color = if (isDayMode) Color.parseColor("#0F172A") else Color.WHITE
+        textPaint.textSize = size * 0.22f; textPaint.color = Color.WHITE
         val mainStr = if (isRpm) String.format(Locale.ENGLISH, "%.1f", value) else value.toInt().toString()
         canvas.drawText(mainStr, cx, cy + size * 0.06f, textPaint)
 
-        textPaint.textSize = size * 0.06f
-        textPaint.color = valArc.color
+        textPaint.textSize = size * 0.06f; textPaint.color = Color.parseColor("#EF4444")
         canvas.drawText(if (isRpm) "RPM x1000" else "KM/H", cx, cy + size * 0.18f, textPaint)
     }
 }
-class CenterRoadView(context: Context) : View(context) {
-    var isGuarding = false; var isDayMode = false
-    private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+class Road3DView(context: Context) : View(context) {
+    var speedKmh = 0
+    var curveOffset = 0f // يتغير حسب انعطاف السيارة
+    var isGuarding = false
+    private var roadPhase = 0f
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val animHandler = Handler(Looper.getMainLooper())
+
+    init {
+        animHandler.post(object : Runnable {
+            override fun run() {
+                val step = if (speedKmh > 0) (speedKmh * 0.004f).coerceIn(0.015f, 0.14f) else 0.008f
+                roadPhase = (roadPhase + step) % 1f
+                invalidate()
+                animHandler.postDelayed(this, 30)
+            }
+        })
+    }
+
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         val w = width.toFloat(); val h = height.toFloat()
         if (w <= 0 || h <= 0) return
-        p.style = Paint.Style.STROKE; p.strokeWidth = 4f
-        p.color = if (isDayMode) Color.parseColor("#94A3B8") else Color.parseColor("#334155")
-        canvas.drawLine(w * 0.12f, h * 0.90f, w * 0.36f, h * 0.35f, p)
-        canvas.drawLine(w * 0.88f, h * 0.90f, w * 0.64f, h * 0.35f, p)
 
-        val accent = if (isGuarding) Color.parseColor("#EF4444") else if (isDayMode) Color.parseColor("#0284C7") else Color.parseColor("#22D3EE")
-        p.style = Paint.Style.FILL; p.color = Color.argb(40, Color.red(accent), Color.green(accent), Color.blue(accent))
-        canvas.drawOval(RectF(w * 0.18f, h * 0.62f, w * 0.82f, h * 0.82f), p)
+        val horizonY = h * 0.34f
+        val vanishX = (w * 0.5f) + curveOffset
 
-        p.style = Paint.Style.STROKE; p.strokeWidth = 6f; p.color = accent
-        val car = Path().apply {
-            moveTo(w * 0.22f, h * 0.66f); lineTo(w * 0.26f, h * 0.46f)
-            quadTo(w * 0.38f, h * 0.26f, w * 0.62f, h * 0.26f)
-            lineTo(w * 0.74f, h * 0.46f); lineTo(w * 0.78f, h * 0.66f); close()
+        // 1. سطح الأسفلت ثلاثي الأبعاد المنحني
+        val roadPath = Path().apply {
+            moveTo(w * 0.05f, h)
+            quadTo(w * 0.25f, h * 0.65f, vanishX - w * 0.08f, horizonY)
+            lineTo(vanishX + w * 0.08f, horizonY)
+            quadTo(w * 0.75f, h * 0.65f, w * 0.95f, h)
+            close()
         }
-        canvas.drawPath(car, p)
-        p.color = if (isDayMode) Color.parseColor("#0284C7") else Color.WHITE
-        canvas.drawLine(w * 0.28f, h * 0.54f, w * 0.72f, h * 0.54f, p)
+        paint.style = Paint.Style.FILL
+        paint.shader = LinearGradient(0f, horizonY, 0f, h, Color.parseColor("#09090B"), Color.parseColor("#18181B"), Shader.TileMode.CLAMP)
+        canvas.drawPath(roadPath, paint)
+        paint.shader = null
+
+        // 2. حدود الشارع الحمراء المضيئة (Red Track Borders)
+        paint.style = Paint.Style.STROKE; paint.strokeWidth = 6f; paint.color = Color.parseColor("#DC2626")
+        val leftEdge = Path().apply { moveTo(w * 0.05f, h); quadTo(w * 0.25f, h * 0.65f, vanishX - w * 0.08f, horizonY) }
+        val rightEdge = Path().apply { moveTo(w * 0.95f, h); quadTo(w * 0.75f, h * 0.65f, vanishX + w * 0.08f, horizonY) }
+        canvas.drawPath(leftEdge, paint); canvas.drawPath(rightEdge, paint)
+
+        // 3. تخطيط الشارع الوسطي المتحرك بمنظور العمق (3D Perspective Dashes)
+        paint.style = Paint.Style.FILL; paint.color = Color.parseColor("#F8FAFC")
+        for (i in 0..5) {
+            val t = ((i + roadPhase) / 6f)
+            val p1 = t * t
+            val p2 = ((t + 0.08f).coerceAtMost(1f)).let { it * it }
+            val y1 = horizonY + p1 * (h - horizonY)
+            val y2 = horizonY + p2 * (h - horizonY)
+            val cx1 = vanishX + (w * 0.5f - vanishX) * p1
+            val cx2 = vanishX + (w * 0.5f - vanishX) * p2
+            val halfW1 = 2f + p1 * 9f
+            val halfW2 = 2f + p2 * 11f
+            val dash = Path().apply {
+                moveTo(cx1 - halfW1, y1); lineTo(cx1 + halfW1, y1)
+                lineTo(cx2 + halfW2, y2); lineTo(cx2 - halfW2, y2); close()
+            }
+            canvas.drawPath(dash, paint)
+        }
+
+        // 4. مجسم السيارة 3D من الخلف (3D Chase Perspective)
+        val carY = h * 0.78f; val carCx = w * 0.5f
+        // ظل السيارة
+        paint.color = Color.argb(180, 0, 0, 0)
+        canvas.drawOval(RectF(carCx - w * 0.24f, carY + h * 0.04f, carCx + w * 0.24f, carY + h * 0.11f), paint)
+
+        // الإطارات الخلفية العريضة
+        paint.color = Color.parseColor("#09090B")
+        canvas.drawRoundRect(RectF(carCx - w * 0.21f, carY, carCx - w * 0.14f, carY + h * 0.09f), 8f, 8f, paint)
+        canvas.drawRoundRect(RectF(carCx + w * 0.14f, carY, carCx + w * 0.21f, carY + h * 0.09f), 8f, 8f, paint)
+
+        // هيكل السيارة الرياضي ثلاثي الأبعاد
+        val body = Path().apply {
+            moveTo(carCx - w * 0.22f, carY + h * 0.05f)
+            lineTo(carCx - w * 0.19f, carY - h * 0.06f)
+            lineTo(carCx - w * 0.13f, carY - h * 0.15f)
+            lineTo(carCx + w * 0.13f, carY - h * 0.15f)
+            lineTo(carCx + w * 0.19f, carY - h * 0.06f)
+            lineTo(carCx + w * 0.22f, carY + h * 0.05f)
+            close()
+        }
+        paint.shader = LinearGradient(0f, carY - h * 0.15f, 0f, carY + h * 0.05f, Color.parseColor("#27272A"), Color.parseColor("#09090B"), Shader.TileMode.CLAMP)
+        canvas.drawPath(body, paint)
+        paint.shader = null
+
+        // الزجاج الخلفي المائل
+        val glass = Path().apply {
+            moveTo(carCx - w * 0.14f, carY - h * 0.07f); lineTo(carCx - w * 0.11f, carY - h * 0.135f)
+            lineTo(carCx + w * 0.11f, carY - h * 0.135f); lineTo(carCx + w * 0.14f, carY - h * 0.07f); close()
+        }
+        paint.color = Color.parseColor("#18181B")
+        canvas.drawPath(glass, paint)
+
+        // إضاءة BYD الخلفية الحمراء المتصلة (3D Tail Light Bar)
+        paint.style = Paint.Style.STROKE; paint.strokeWidth = 7f
+        paint.color = if (isGuarding) Color.parseColor("#FACC15") else Color.parseColor("#FF1E1E")
+        canvas.drawLine(carCx - w * 0.18f, carY - h * 0.02f, carCx + w * 0.18f, carY - h * 0.02f, paint)
+        paint.style = Paint.Style.FILL
     }
 }
-
 class MainActivity : Activity(), LocationListener {
-    private lateinit var speedDial: SingleDialView
-    private lateinit var rpmDial: SingleDialView
-    private lateinit var centerCar: CenterRoadView
-    private lateinit var rootLayout: LinearLayout
+    private lateinit var speedDial: RedDialView
+    private lateinit var rpmDial: RedDialView
+    private lateinit var road3D: Road3DView
     private lateinit var clockText: TextView
     private lateinit var weatherText: TextView
     private lateinit var statusText: TextView
-    private lateinit var themeBtn: TextView
-    private var isDay = false
     private var tts: TextToSpeech? = null
     private val handler = Handler(Looper.getMainLooper())
     private var lastLat = 0.0; private var lastLng = 0.0; private var currentSpeed = 0
-    private var lastExecutedCmd = ""; private var weatherFetched = false
+    private var lastBearing = -1f; private var lastExecutedCmd = ""; private var weatherFetched = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.decorView.systemUiVisibility = (View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY)
         tts = TextToSpeech(this) { if (it == TextToSpeech.SUCCESS) tts?.language = Locale("ar") }
 
-        rootLayout = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(Color.parseColor("#060913")); setPadding(20, 14, 20, 14) }
+        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(Color.parseColor("#050508")); setPadding(20, 14, 20, 14) }
 
-        val topBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(12, 0, 12, 8) }
+        val topBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(14, 0, 14, 8) }
         clockText = TextView(this).apply { textSize = 26f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD }
-        weatherText = TextView(this).apply { text = "  •  🌤️ إربد"; textSize = 18f; setTextColor(Color.parseColor("#38BDF8")); layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f) }
-        themeBtn = TextView(this).apply {
-            text = "☀️ وضع نهاري"; textSize = 14f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD
-            background = pillBg("#1E293B", "#38BDF8"); setPadding(18, 10, 18, 10)
-            setOnClickListener { toggleTheme() }
+        weatherText = TextView(this).apply { text = "  •  🌤️ إربد"; textSize = 18f; setTextColor(Color.parseColor("#EF4444")); layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f) }
+        val badge = TextView(this).apply {
+            text = "BYD GT SPORT • 3D"; textSize = 13f; setTextColor(Color.parseColor("#FCA5A5")); typeface = Typeface.DEFAULT_BOLD
+            background = pillBg("#1C1917", "#DC2626"); setPadding(16, 8, 16, 8)
         }
-        topBar.addView(clockText); topBar.addView(weatherText); topBar.addView(themeBtn)
+        topBar.addView(clockText); topBar.addView(weatherText); topBar.addView(badge)
 
         val cockpit = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f) }
-        speedDial = SingleDialView(this, false).apply { layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.34f) }
+        speedDial = RedDialView(this, false).apply { layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.32f) }
 
-        val centerBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.32f) }
-        centerCar = CenterRoadView(this).apply { layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f) }
-        statusText = TextView(this).apply { text = "● السحابة: متصل ومؤمّن"; textSize = 13f; setTextColor(Color.parseColor("#10B981")); gravity = Gravity.CENTER; setPadding(4, 4, 4, 8) }
-        centerBox.addView(centerCar); centerBox.addView(statusText)
+        val centerBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.36f) }
+        road3D = Road3DView(this).apply { layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f) }
+        statusText = TextView(this).apply { text = "● السحابة: متصل ومؤمّن"; textSize = 13f; setTextColor(Color.parseColor("#EF4444")); gravity = Gravity.CENTER; setPadding(4, 6, 4, 8) }
+        centerBox.addView(road3D); centerBox.addView(statusText)
 
-        rpmDial = SingleDialView(this, true).apply { value = 0.8f; layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.34f) }
+        rpmDial = RedDialView(this, true).apply { value = 0.8f; layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.32f) }
         cockpit.addView(speedDial); cockpit.addView(centerBox); cockpit.addView(rpmDial)
 
-        val dock = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; background = pillBg("#1E293B", "#334155"); setPadding(12, 8, 12, 8); layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 96) }
+        val dock = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; background = pillBg("#121216", "#7F1D1D"); setPadding(12, 8, 12, 8); layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 96) }
         setupDock(dock)
 
-        rootLayout.addView(topBar); rootLayout.addView(cockpit); rootLayout.addView(dock)
-        setContentView(rootLayout)
+        root.addView(topBar); root.addView(cockpit); root.addView(dock)
+        setContentView(root)
         startClock(); setupGPS(); startCloudSync()
     }
-    private fun toggleTheme() {
-        isDay = !isDay
-        rootLayout.setBackgroundColor(Color.parseColor(if (isDay) "#F1F5F9" else "#060913"))
-        clockText.setTextColor(Color.parseColor(if (isDay) "#0F172A" else "#FFFFFF"))
-        themeBtn.text = if (isDay) "🌙 وضع ليلي" else "☀️ وضع نهاري"
-        speedDial.isDayMode = isDay; rpmDial.isDayMode = isDay; centerCar.isDayMode = isDay; centerCar.invalidate()
-    }
-
     private fun setupDock(dock: LinearLayout) {
         val pm = packageManager
         val apps = pm.queryIntentActivities(Intent(Intent.ACTION_MAIN, null).apply { addCategory(Intent.CATEGORY_LAUNCHER) }, 0).filter { it.activityInfo.packageName != packageName }.sortedBy { it.loadLabel(pm).toString() }
-        val allBtn = TextView(this).apply { text = "⊞ التطبيقات"; textSize = 14f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD; background = pillBg("#0284C7", "#38BDF8"); setPadding(18, 10, 18, 10); setOnClickListener { showApps(apps) } }
+        val allBtn = TextView(this).apply { text = "⊞ التطبيقات"; textSize = 14f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD; background = pillBg("#991B1B", "#EF4444"); setPadding(18, 10, 18, 10); setOnClickListener { showApps(apps) } }
         dock.addView(allBtn)
         apps.take(6).forEach { info ->
             dock.addView(ImageView(this).apply { setImageDrawable(info.loadIcon(pm)); layoutParams = LinearLayout.LayoutParams(68, 68).apply { setMargins(14, 0, 14, 0) }; setOnClickListener { pm.getLaunchIntentForPackage(info.activityInfo.packageName)?.let { startActivity(it) } } })
@@ -187,7 +240,7 @@ class MainActivity : Activity(), LocationListener {
     }
 
     private fun showApps(apps: List<android.content.pm.ResolveInfo>) {
-        val pm = packageManager; val grid = GridView(this).apply { numColumns = 5; verticalSpacing = 18; horizontalSpacing = 14; setPadding(20, 20, 20, 20); setBackgroundColor(Color.parseColor("#0F172A")) }
+        val pm = packageManager; val grid = GridView(this).apply { numColumns = 5; verticalSpacing = 18; horizontalSpacing = 14; setPadding(20, 20, 20, 20); setBackgroundColor(Color.parseColor("#09090B")) }
         grid.adapter = object : BaseAdapter() {
             override fun getCount() = apps.size; override fun getItem(p: Int) = apps[p]; override fun getItemId(p: Int) = p.toLong()
             override fun getView(p: Int, c: View?, parent: ViewGroup?): View {
@@ -215,7 +268,7 @@ class MainActivity : Activity(), LocationListener {
                     handler.post {
                         statusText.text = if (cmd != "null" && cmd.isNotEmpty()) "أمر نشط: $cmd" else "● السحابة: متصل ومؤمّن"
                         if (cmd != lastExecutedCmd) {
-                            lastExecutedCmd = cmd; centerCar.isGuarding = cmd.contains("الحراسة"); centerCar.invalidate()
+                            lastExecutedCmd = cmd; road3D.isGuarding = cmd.contains("الحراسة")
                             if (cmd != "null" && cmd.isNotEmpty()) {
                                 tts?.speak(cmd, TextToSpeech.QUEUE_FLUSH, null, null)
                                 if (cmd.contains("الحراسة")) { window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); try { startActivity(Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)) } catch (e: Exception) {} }
@@ -230,13 +283,21 @@ class MainActivity : Activity(), LocationListener {
     private fun setupGPS() {
         if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) { requestPermissions(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION), 101); return }
         val lm = getSystemService(Context.LOCATION_SERVICE) as LocationManager
-        try { (lm.getLastKnownLocation(LocationManager.GPS_PROVIDER) ?: lm.getLastKnownLocation(LocationManager.NETWORK_PROVIDER))?.let { onLocationChanged(it) }; lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000L, 0f, this); lm.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 1000L, 0f, this) } catch (e: Exception) {}
+        try { (lm.getLastKnownLocation(LocationManager.GPS_PROVIDER) ?: lm.getLastKnownLocation(LocationManager.NETWORK_PROVIDER))?.let { onLocationChanged(it) }; lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 500L, 0f, this); lm.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 500L, 0f, this) } catch (e: Exception) {}
     }
 
     override fun onLocationChanged(loc: Location) {
         currentSpeed = (loc.speed * 3.6).toInt(); lastLat = loc.latitude; lastLng = loc.longitude
-        speedDial.value = currentSpeed.toFloat()
+        speedDial.value = currentSpeed.toFloat(); road3D.speedKmh = currentSpeed
         rpmDial.value = if (currentSpeed == 0) 0.8f else (1.2f + (currentSpeed % 45) * 0.12f).coerceAtMost(7.5f)
+        if (loc.hasBearing()) {
+            if (lastBearing >= 0f) {
+                var diff = loc.bearing - lastBearing
+                if (diff > 180f) diff -= 360f; if (diff < -180f) diff += 360f
+                road3D.curveOffset = (diff * 4.5f).coerceIn(-140f, 140f)
+            }
+            lastBearing = loc.bearing
+        }
         if (!weatherFetched && lastLat != 0.0) { weatherFetched = true; thread { try { val wUrl = "https://" + "https://open-meteo.com" + "/v1/forecast?latitude=$lastLat&longitude=$lastLng&current_weather=true"; val temp = JSONObject(URL(wUrl).readText()).getJSONObject("current_weather").getDouble("temperature").toInt(); handler.post { weatherText.text = "  •  🌡️ $temp°C" } } catch (e: Exception) { weatherFetched = false } } }
     }
 
