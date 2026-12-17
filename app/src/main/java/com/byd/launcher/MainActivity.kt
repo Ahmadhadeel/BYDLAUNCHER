@@ -169,7 +169,7 @@ class MainActivity : Activity(), LocationListener, SensorEventListener {
     private var winOpen = false; private var doorsOpen = false; private var lightsOn = false
     private var acOn = true; private var autoOn = true; private var frontDefrost = false; private var rearMirrorHeat = false
     private var steeringHeat = false; private var drvSeat = 0; private var pasSeat = 0; private var fanSpeed = 3
-    private var lastExecutedCmd = ""; private var weatherFetched = false; private var downX = 0f; private var speedLimit = 100; private var washMode = false; private var campMode = false; private var lastSpeedWarnTime = 0L; private var isCharging = false; private var radarActive = false; private var themeIdx = 0; private var blinkerState = 0; private var driveMode = 1; private val driveBtns = mutableListOf<TextView>(); private var maxTripSpeed = 0; private var driveStartTime = System.currentTimeMillis(); private var breakWarned = false; private var autoVolBoosted = false; private var savedParkLat = 0.0; private var savedParkLng = 0.0; private var prevSpeed = 0; private var childLockOn = false; private var xrayOn = false; private var engineSoundOn = false; private var prayerTimingsStr = "جاري جلب مواقيت الصلاة في إربد..."; private var valetModeOn = false; private lateinit var energyGraph: EnergySparklineView; private lateinit var gMeter: GForceMeterView; private lateinit var savingsText: TextView; private var tiltDeg = 0; private lateinit var tiltText: TextView; private lateinit var screensaverBox: FrameLayout; private lateinit var bigSaverClock: TextView
+    private var lastExecutedCmd = ""; private var weatherFetched = false; private var downX = 0f; private var speedLimit = 100; private var washMode = false; private var campMode = false; private var lastSpeedWarnTime = 0L; private var isCharging = false; private var radarActive = false; private var themeIdx = 0; private var blinkerState = 0; private var driveMode = 1; private val driveBtns = mutableListOf<TextView>(); private var maxTripSpeed = 0; private var driveStartTime = System.currentTimeMillis(); private var breakWarned = false; private var autoVolBoosted = false; private var savedParkLat = 0.0; private var savedParkLng = 0.0; private var prevSpeed = 0; private var childLockOn = false; private var xrayOn = false; private var engineSoundOn = false; private var prayerTimingsStr = "جاري جلب مواقيت الصلاة في إربد..."; private var valetModeOn = false; private var engineProfile = 0; private val prayerMap = mutableMapOf<String, String>(); private var lastAnnouncedPrayer = ""; private lateinit var energyGraph: EnergySparklineView; private lateinit var gMeter: GForceMeterView; private lateinit var savingsText: TextView; private var tiltDeg = 0; private lateinit var tiltText: TextView; private lateinit var screensaverBox: FrameLayout; private lateinit var bigSaverClock: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -291,6 +291,15 @@ class MainActivity : Activity(), LocationListener, SensorEventListener {
                 engineSoundOn = !engineSoundOn
                 background = roundBg(if (engineSoundOn) "#CCEF4444" else "#660F172A", if (engineSoundOn) "#FCA5A5" else "#33FFFFFF", 14f)
                 triggerAction(if (engineSoundOn) "تم تشغيل صوت المحرك الرياضي" else "تم إيقاف صوت المحرك")
+            }
+            setOnLongClickListener {
+                val profiles = arrayOf("🔥 هدير محرك V8 أمريكي عميق", "⚡ صفير توربيني مستقبلي (EV Turbo)", "🏁 صوت سيارة فورمولا عالي التردد")
+                AlertDialog.Builder(this@MainActivity).setTitle("🏎️ اختر طابع صوت المحرك").setItems(profiles) { _, w ->
+                    engineProfile = w; engineSoundOn = true
+                    background = roundBg("#CCEF4444", "#FCA5A5", 14f)
+                    triggerAction("تم تفعيل ${profiles[w]}")
+                }.show()
+                true
             }
         }
         topBar.addView(clockText); topBar.addView(topStatusText); topBar.addView(prayerBtn); topBar.addView(engineBtn); topBar.addView(vipBtn); topBar.addView(washBtn); topBar.addView(campBtn); topBar.addView(limitBtn); topBar.addView(themeBtn); topBar.addView(parkBtn); topBar.addView(camBtn); topBar.addView(adasBtn); topBar.addView(navBtn); topBar.addView(speedBadge)
@@ -930,7 +939,11 @@ class MainActivity : Activity(), LocationListener, SensorEventListener {
             while (true) {
                 if (engineSoundOn) {
                     if (track.playState != AudioTrack.PLAYSTATE_PLAYING) track.play()
-                    val freq = 55.0 + (currentSpeed * 1.45) // هدير عميق يتصاعد مع السرعة
+                    val freq = when (engineProfile) {
+                        1 -> 140.0 + (currentSpeed * 3.2) // EV Turbo
+                        2 -> 185.0 + (currentSpeed * 4.5) // Formula
+                        else -> 52.0 + (currentSpeed * 1.45) // V8
+                    } // هدير عميق يتصاعد مع السرعة
                     for (i in buffer.indices) {
                         phase += (2.0 * Math.PI * freq) / sampleRate
                         val wave = Math.sin(phase) * 0.6 + Math.sin(phase * 2.0) * 0.3 + Math.sin(phase * 0.5) * 0.2
@@ -953,7 +966,8 @@ class MainActivity : Activity(), LocationListener, SensorEventListener {
             "🌙 أذكار المساء (قراءة واستماع)",
             "🤲 دعاء الركوب والسفر",
             "⚡ أقرب محطة شحن سيارات كهربائية (EV)",
-            if (valetModeOn) "🔓 إلغاء وضع Valet للركاب" else "🛡️ تفعيل وضع Valet (تنبيه سرعة 50)"
+            if (valetModeOn) "🔓 إلغاء وضع Valet للركاب" else "🛡️ تفعيل وضع Valet (تنبيه سرعة 50)",
+            "🔋 تفعيل وضع التوفير الفائق للبطارية (Ultra Eco)"
         )
         AlertDialog.Builder(this).setTitle("🕌 الصلاة والأذكار والوجهات الذكية").setItems(opts) { _, w ->
             when (w) {
@@ -982,6 +996,12 @@ class MainActivity : Activity(), LocationListener, SensorEventListener {
                     if (valetModeOn) speedLimit = 50 else speedLimit = 100
                     triggerAction(if (valetModeOn) "تم تفعيل وضع الخصوصية، الحد الأقصى للسرعة 50" else "تم إلغاء وضع الخصوصية")
                 }
+                6 -> {
+                    driveMode = 0; cabinTemp = 25; lightsOn = false; sync3D()
+                    carWeb.evaluateJavascript("setDriveVisualMode(0); setDayNightMode(true);", null)
+                    triggerAction("تم تفعيل وضع التوفير الفائق للبطارية، وتوجيه الملاحة لأقرب محطة شحن")
+                    try { startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("geo:$lastLat,$lastLng?q=EV+charging+station"))) } catch (e: Exception) {}
+                }
             }
         }.show()
     }
@@ -989,6 +1009,12 @@ class MainActivity : Activity(), LocationListener, SensorEventListener {
     private fun sync3D() { carWeb.evaluateJavascript("setCarState($winOpen, $doorsOpen, $lightsOn, $currentSpeed);", null) }
     private fun triggerAction(msg: String) { tts?.speak(msg, TextToSpeech.QUEUE_FLUSH, null, null); sendBroadcast(Intent("com.byd.action.CONTROL").putExtra("cmd", msg)) }
     private fun startClock() { val tf = SimpleDateFormat("HH:mm", Locale.ENGLISH); handler.post(object : Runnable { override fun run() { val nowStr = tf.format(Date()); clockText.text = nowStr; if (::bigSaverClock.isInitialized) bigSaverClock.text = nowStr;
+                for ((pName, pTime) in prayerMap) {
+                    if (nowStr == pTime && lastAnnouncedPrayer != "$pName-$pTime") {
+                        lastAnnouncedPrayer = "$pName-$pTime"
+                        triggerAction("حان الآن موعد صلاة $pName حسب التوقيت المحلي لمدينة إربد")
+                    }
+                }
                 val hr = Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
                 val nightNow = (hr >= 18 || hr < 6);
                 carWeb.evaluateJavascript("setDayNightMode($nightNow);", null); handler.postDelayed(this, 1000) } }) }
@@ -1060,6 +1086,11 @@ class MainActivity : Activity(), LocationListener, SensorEventListener {
                 try {
                     val pUrl = "https://aladhan.com"
                     val timings = JSONObject(URL(pUrl).readText()).getJSONObject("data").getJSONObject("timings")
+                    prayerMap["الفجر"] = timings.getString("Fajr").take(5)
+                    prayerMap["الظهر"] = timings.getString("Dhuhr").take(5)
+                    prayerMap["العصر"] = timings.getString("Asr").take(5)
+                    prayerMap["المغرب"] = timings.getString("Maghrib").take(5)
+                    prayerMap["العشاء"] = timings.getString("Isha").take(5)
                     prayerTimingsStr = "🌅 الفجر: " + timings.getString("Fajr") + "\n☀️ الشروق: " + timings.getString("Sunrise") + "\n🕌 الظهر: " + timings.getString("Dhuhr") + "\n🌤️ العصر: " + timings.getString("Asr") + "\n🌇 المغرب: " + timings.getString("Maghrib") + "\n🌃 العشاء: " + timings.getString("Isha")
                 } catch (e: Exception) {}
             }
