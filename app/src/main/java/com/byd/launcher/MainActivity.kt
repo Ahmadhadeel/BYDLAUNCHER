@@ -186,7 +186,7 @@ class MainActivity : Activity(), LocationListener {
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(0, 0, 8, 0) }
             setOnClickListener {
                 themeIdx = (themeIdx + 1) % 4
-                val names = listOf("شلالات وبحيرة حية", "طريق نيون ليلي", "غروب صحراوي ذهبي", "استوديو BYD المستقبل")
+                val names = listOf("بحيرة وشلالات فيروزية", "غابة الخريف الذهبية", "وادي الربيع والأزهار", "ساحل البحر عند الغروب")
                 carWeb.evaluateJavascript("setTheme($themeIdx);", null)
                 triggerAction("تغيير الخلفية إلى ${names[themeIdx]}")
             }

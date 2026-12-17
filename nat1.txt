@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<style>
+  body { margin:0; overflow:hidden; background:#0c4a6e; transition: background 0.8s ease; }
+  canvas { display:block; width:100vw; height:100vh; }
+</style>
+<script src="three.min.js"></script>
+<script src="OrbitControls.js"></script>
+<script src="GLTFLoader.js"></script>
+</head>
+<body id="bgBody">
+<script>
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0x1e3a5f, 0.032);
+
+const camera = new THREE.PerspectiveCamera(35, window.innerWidth / window.innerHeight, 0.1, 100);
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.45;
+document.body.appendChild(renderer.domElement);
+
+const controls = new THREE.OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.enablePan = false;
+controls.minPolarAngle = 0.28;
+controls.maxPolarAngle = Math.PI / 2 - 0.04;
+
+const hemiLight = new THREE.HemisphereLight(0xffffff, 0x1e293b, 1.9);
+scene.add(hemiLight);
+const sun = new THREE.DirectionalLight(0xffffff, 2.6);
+sun.position.set(6, 10, 6);
+scene.add(sun);
+
+const stoneMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.75, metalness: 0.1 });
+const groundStone = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 2.9, 0.12, 48), stoneMat);
+groundStone.position.y = -0.06;
+scene.add(groundStone);
+
+const shadowCanvas = document.createElement('canvas');
+shadowCanvas.width = 256; shadowCanvas.height = 256;
+const sCtx = shadowCanvas.getContext('2d');
+const grad = sCtx.createRadialGradient(128, 128, 20, 128, 128, 120);
+grad.addColorStop(0, 'rgba(0,0,0,0.85)');
+grad.addColorStop(0.6, 'rgba(0,0,0,0.45)');
+grad.addColorStop(1, 'rgba(0,0,0,0)');
+sCtx.fillStyle = grad; sCtx.fillRect(0, 0, 256, 256);
+const contactShadow = new THREE.Mesh(
+  new THREE.PlaneGeometry(3.8, 2.3),
+  new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(shadowCanvas), transparent: true, depthWrite: false })
+);
+contactShadow.rotation.x = -Math.PI / 2;
+contactShadow.position.y = 0.004;
+scene.add(contactShadow);
+
+const waterGeo = new THREE.PlaneGeometry(46, 46, 48, 48);
+waterGeo.rotateX(-Math.PI / 2);
+const waterMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.15, metalness: 0.75, flatShading: true });
+const waterMesh = new THREE.Mesh(waterGeo, waterMat);
+waterMesh.position.y = -0.09;
+scene.add(waterMesh);
+const waterOrigY = Float32Array.from(waterGeo.attributes.position.array);

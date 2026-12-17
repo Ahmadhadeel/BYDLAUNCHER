@@ -3,7 +3,7 @@
 <head>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
 <style>
-  body { margin:0; overflow:hidden; background:#0B0F19; transition: background 0.8s ease; }
+  body { margin:0; overflow:hidden; background:#0c4a6e; transition: background 0.8s ease; }
   canvas { display:block; width:100vw; height:100vh; }
 </style>
 <script src="three.min.js"></script>
@@ -13,6 +13,8 @@
 <body id="bgBody">
 <script>
 const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0x1e3a5f, 0.032);
+
 const camera = new THREE.PerspectiveCamera(35, window.innerWidth / window.innerHeight, 0.1, 100);
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
 renderer.setSize(window.innerWidth, window.innerHeight);
@@ -25,75 +27,105 @@ const controls = new THREE.OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 controls.enablePan = false;
 controls.minPolarAngle = 0.28;
-controls.maxPolarAngle = Math.PI / 2 - 0.02;
+controls.maxPolarAngle = Math.PI / 2 - 0.04;
 
-scene.add(new THREE.HemisphereLight(0xffffff, 0x334155, 1.8));
-const sun = new THREE.DirectionalLight(0xffffff, 2.5);
+const hemiLight = new THREE.HemisphereLight(0xffffff, 0x1e293b, 1.9);
+scene.add(hemiLight);
+const sun = new THREE.DirectionalLight(0xffffff, 2.6);
 sun.position.set(6, 10, 6);
 scene.add(sun);
 
-const pCount = 260;
+const stoneMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.75, metalness: 0.1 });
+const groundStone = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 2.9, 0.12, 48), stoneMat);
+groundStone.position.y = -0.06;
+scene.add(groundStone);
+
+const shadowCanvas = document.createElement('canvas');
+shadowCanvas.width = 256; shadowCanvas.height = 256;
+const sCtx = shadowCanvas.getContext('2d');
+const grad = sCtx.createRadialGradient(128, 128, 20, 128, 128, 120);
+grad.addColorStop(0, 'rgba(0,0,0,0.85)');
+grad.addColorStop(0.6, 'rgba(0,0,0,0.45)');
+grad.addColorStop(1, 'rgba(0,0,0,0)');
+sCtx.fillStyle = grad; sCtx.fillRect(0, 0, 256, 256);
+const contactShadow = new THREE.Mesh(
+  new THREE.PlaneGeometry(3.8, 2.3),
+  new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(shadowCanvas), transparent: true, depthWrite: false })
+);
+contactShadow.rotation.x = -Math.PI / 2;
+contactShadow.position.y = 0.004;
+scene.add(contactShadow);
+
+const waterGeo = new THREE.PlaneGeometry(46, 46, 48, 48);
+waterGeo.rotateX(-Math.PI / 2);
+const waterMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.15, metalness: 0.75, flatShading: true });
+const waterMesh = new THREE.Mesh(waterGeo, waterMat);
+waterMesh.position.y = -0.09;
+scene.add(waterMesh);
+const waterOrigY = Float32Array.from(waterGeo.attributes.position.array);
+const trees = [];
+const trunkMat = new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.9 });
+const foliageMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.6 });
+
+function createTree(x, z, scale) {
+  const treeGroup = new THREE.Group();
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.08 * scale, 0.14 * scale, 1.1 * scale, 8), trunkMat);
+  trunk.position.y = 0.55 * scale;
+  treeGroup.add(trunk);
+  for (let i = 0; i < 3; i++) {
+    const cone = new THREE.Mesh(new THREE.ConeGeometry((0.75 - i * 0.18) * scale, 1.1 * scale, 8), foliageMat);
+    cone.position.y = (1.1 + i * 0.55) * scale;
+    treeGroup.add(cone);
+  }
+  treeGroup.position.set(x, -0.08, z);
+  scene.add(treeGroup);
+  trees.push({ group: treeGroup, phase: Math.random() * Math.PI * 2 });
+}
+[[-5.5, -5.0, 1.3], [-3.2, -7.2, 1.6], [0.5, -8.0, 1.5], [4.2, -7.0, 1.4], [6.5, -4.5, 1.2], [-6.8, -1.5, 1.1], [7.2, -1.0, 1.3], [-4.5, 5.5, 1.2], [5.0, 5.2, 1.4]].forEach(c => createTree(c[0], c[1], c[2]));
+
+const pCount = 220;
 const pGeo = new THREE.BufferGeometry();
 const pPos = new Float32Array(pCount * 3);
-for (let i = 0; i < pCount * 3; i += 3) {
-  pPos[i] = (Math.random() - 0.5) * 18;
-  pPos[i+1] = Math.random() * 6;
-  pPos[i+2] = (Math.random() - 0.5) * 18;
-}
+for (let i = 0; i < pCount * 3; i += 3) { pPos[i] = (Math.random() - 0.5) * 18; pPos[i+1] = Math.random() * 5.5; pPos[i+2] = (Math.random() - 0.5) * 18; }
 pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
-const pMat = new THREE.PointsMaterial({ color: 0x7dd3fc, size: 0.06, transparent: true, opacity: 0.75 });
+const pMat = new THREE.PointsMaterial({ color: 0xe0f2fe, size: 0.065, transparent: true, opacity: 0.8 });
 const particles = new THREE.Points(pGeo, pMat);
 scene.add(particles);
 
-const gridHelper = new THREE.GridHelper(28, 36, 0x38bdf8, 0x1e293b);
-gridHelper.position.y = -0.01;
-gridHelper.material.transparent = true;
-gridHelper.material.opacity = 0.35;
-scene.add(gridHelper);
-
 const radarGroup = new THREE.Group();
-const frontArc = new THREE.Mesh(
-  new THREE.RingGeometry(1.75, 1.9, 32, 1, -0.5, 1.0),
-  new THREE.MeshBasicMaterial({ color: 0x10b981, side: THREE.DoubleSide, transparent: true, opacity: 0.85 })
-);
+const frontArc = new THREE.Mesh(new THREE.RingGeometry(1.75, 1.9, 32, 1, -0.5, 1.0), new THREE.MeshBasicMaterial({ color: 0x10b981, side: THREE.DoubleSide, transparent: true, opacity: 0.85 }));
 frontArc.rotation.x = -Math.PI / 2; frontArc.rotation.z = Math.PI / 2 - 0.45; frontArc.position.y = 0.02;
-const rearArc = new THREE.Mesh(
-  new THREE.RingGeometry(1.75, 1.9, 32, 1, -0.5, 1.0),
-  new THREE.MeshBasicMaterial({ color: 0xf59e0b, side: THREE.DoubleSide, transparent: true, opacity: 0.85 })
-);
+const rearArc = new THREE.Mesh(new THREE.RingGeometry(1.75, 1.9, 32, 1, -0.5, 1.0), new THREE.MeshBasicMaterial({ color: 0xf59e0b, side: THREE.DoubleSide, transparent: true, opacity: 0.85 }));
 rearArc.rotation.x = -Math.PI / 2; rearArc.rotation.z = -Math.PI / 2 - 0.45; rearArc.position.y = 0.02;
-radarGroup.add(frontArc); radarGroup.add(rearArc);
-radarGroup.visible = false;
-scene.add(radarGroup);
+radarGroup.add(frontArc); radarGroup.add(rearArc); radarGroup.visible = false; scene.add(radarGroup);
 
 let carModel = null, lightMaterials = [], glassMaterials = [], carSpeed = 0;
 
 window.setTheme = function(idx) {
   const body = document.getElementById('bgBody');
   if (idx === 0) {
-    body.style.background = "url('scenic_bg.jpg') center/cover no-repeat, linear-gradient(180deg, #0f172a, #0284c7)";
-    pMat.color.setHex(0xbae6fd); pMat.size = 0.06; gridHelper.visible = false; sun.color.setHex(0xffffff);
+    body.style.background = "url('scenic_bg.jpg') center/cover no-repeat, linear-gradient(180deg, #0369a1, #0c4a6e)";
+    scene.fog.color.setHex(0x0c4a6e); waterMat.color.setHex(0x0284c7); foliageMat.color.setHex(0x15803d); stoneMat.color.setHex(0x334155); pMat.color.setHex(0xe0f2fe); sun.color.setHex(0xffffff);
   } else if (idx === 1) {
-    body.style.background = "radial-gradient(circle at 70% 25%, #1e1b4b 0%, #050508 85%)";
-    pMat.color.setHex(0xef4444); pMat.size = 0.07; gridHelper.visible = true; gridHelper.material.color.setHex(0xef4444); sun.color.setHex(0x93c5fd);
+    body.style.background = "linear-gradient(180deg, #78350f 0%, #b45309 45%, #1e293b 100%)";
+    scene.fog.color.setHex(0x78350f); waterMat.color.setHex(0x0369a1); foliageMat.color.setHex(0xd97706); stoneMat.color.setHex(0x44403c); pMat.color.setHex(0xfde047); sun.color.setHex(0xfdba74);
   } else if (idx === 2) {
-    body.style.background = "linear-gradient(180deg, #451a03 0%, #9a3412 45%, #0f172a 100%)";
-    pMat.color.setHex(0xfde047); pMat.size = 0.065; gridHelper.visible = true; gridHelper.material.color.setHex(0xf59e0b); sun.color.setHex(0xfdba74);
+    body.style.background = "linear-gradient(180deg, #0284c7 0%, #38bdf8 45%, #065f46 100%)";
+    scene.fog.color.setHex(0x065f46); waterMat.color.setHex(0x0ea5e9); foliageMat.color.setHex(0xf472b6); stoneMat.color.setHex(0x475569); pMat.color.setHex(0xfbcfe8); sun.color.setHex(0xffffff);
   } else {
-    body.style.background = "radial-gradient(circle at 70% 30%, #0c4a6e 0%, #020617 85%)";
-    pMat.color.setHex(0x38bdf8); pMat.size = 0.055; gridHelper.visible = true; gridHelper.material.color.setHex(0x38bdf8); sun.color.setHex(0xe0f2fe);
+    body.style.background = "linear-gradient(180deg, #4c1d95 0%, #be185d 45%, #0f172a 100%)";
+    scene.fog.color.setHex(0x311042); waterMat.color.setHex(0x1e1b4b); foliageMat.color.setHex(0x064e3b); stoneMat.color.setHex(0x1e293b); pMat.color.setHex(0xfda4af); sun.color.setHex(0xf472b6);
   }
 };
 setTheme(0);
-
 function updateResponsiveFraming() {
   const w = window.innerWidth, h = window.innerHeight;
   camera.aspect = w / h; camera.updateProjectionMatrix(); renderer.setSize(w, h);
   const dist = Math.max(4.6, 7.6 / Math.min(camera.aspect, 2.2));
   controls.minDistance = dist * 0.75; controls.maxDistance = dist * 1.45;
   camera.setViewOffset(w, h, -w * 0.185, 0, w, h);
-  camera.position.set(dist * 0.72, dist * 0.30, dist * 0.72);
-  controls.target.set(0, 0.45, 0); controls.update();
+  camera.position.set(dist * 0.72, dist * 0.28, dist * 0.72);
+  controls.target.set(0, 0.42, 0); controls.update();
 }
 window.addEventListener('resize', updateResponsiveFraming);
 updateResponsiveFraming();
@@ -105,7 +137,7 @@ new THREE.GLTFLoader().load('models/car.glb', (gltf) => {
   const size = box.getSize(new THREE.Vector3());
   const scale = 3.1 / Math.max(size.x, size.y, size.z);
   carModel.scale.setScalar(scale);
-  carModel.position.set(-center.x * scale, -box.min.y * scale, -center.z * scale);
+  carModel.position.set(-center.x * scale, -box.min.y * scale - 0.01, -center.z * scale);
   carModel.rotation.y = -0.55;
   carModel.traverse(c => { c.frustumCulled = false; });
   carModel.traverse((child) => {
@@ -141,14 +173,9 @@ renderer.domElement.addEventListener('pointerup', (e) => {
 
 window.setParkingRadar = function(active, fCm, rCm) {
   radarGroup.visible = active;
-  if (active) {
-    frontArc.material.color.setHex(fCm < 40 ? 0xef4444 : (fCm < 80 ? 0xf59e0b : 0x10b981));
-    rearArc.material.color.setHex(rCm < 40 ? 0xef4444 : (rCm < 80 ? 0xf59e0b : 0x10b981));
-  }
+  if (active) { frontArc.material.color.setHex(fCm < 40 ? 0xef4444 : (fCm < 80 ? 0xf59e0b : 0x10b981)); rearArc.material.color.setHex(rCm < 40 ? 0xef4444 : (rCm < 80 ? 0xf59e0b : 0x10b981)); }
 };
-window.setSunroofState = function(lvl) {
-  glassMaterials.forEach(m => { m.transparent = true; m.opacity = lvl === 2 ? 0.05 : (lvl === 1 ? 0.22 : 0.65); m.needsUpdate = true; });
-};
+window.setSunroofState = function(lvl) { glassMaterials.forEach(m => { m.transparent = true; m.opacity = lvl === 2 ? 0.05 : (lvl === 1 ? 0.22 : 0.65); m.needsUpdate = true; }); };
 window.setCarState = function(winOpen, doorsOpen, lightsOn, speed) {
   carSpeed = speed;
   glassMaterials.forEach(m => { m.transparent = true; m.opacity = winOpen ? 0.08 : 0.45; m.needsUpdate = true; });
@@ -157,15 +184,21 @@ window.setCarState = function(winOpen, doorsOpen, lightsOn, speed) {
 
 function animate() {
   requestAnimationFrame(animate);
+  const t = Date.now() * 0.002;
+  const wPos = waterGeo.attributes.position.array;
+  for (let i = 0; i < wPos.length; i += 3) {
+    const x = waterOrigY[i], z = waterOrigY[i + 2];
+    wPos[i + 1] = Math.sin(x * 0.7 + t * 1.4) * 0.04 + Math.cos(z * 0.7 + t * 1.1) * 0.04;
+  }
+  waterGeo.attributes.position.needsUpdate = true;
+  trees.forEach(tr => { tr.group.rotation.z = Math.sin(t + tr.phase) * 0.045; tr.group.rotation.x = Math.cos(t * 0.8 + tr.phase) * 0.03; });
   const posArr = particles.geometry.attributes.position.array;
-  const flowSpeed = 0.012 + (carSpeed * 0.0015);
+  const flowSpeed = 0.01 + (carSpeed * 0.0015);
   for (let i = 0; i < posArr.length; i += 3) {
     posArr[i + 2] += flowSpeed; if (posArr[i + 2] > 9) posArr[i + 2] = -9;
-    posArr[i + 1] += Math.sin(Date.now() * 0.002 + i) * 0.002;
+    posArr[i + 1] -= 0.004; if (posArr[i + 1] < 0) posArr[i + 1] = 5.5;
   }
   particles.geometry.attributes.position.needsUpdate = true;
-  if (gridHelper.visible) gridHelper.position.z = (gridHelper.position.z + flowSpeed * 1.8) % 0.78;
-  if (carSpeed > 0 && carModel) carModel.position.y = Math.sin(Date.now() * 0.02) * 0.008;
   controls.update(); renderer.render(scene, camera);
 }
 animate();
