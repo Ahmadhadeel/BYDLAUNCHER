@@ -19,8 +19,10 @@ import android.speech.tts.TextToSpeech
 import android.view.*
 import android.widget.*
 import android.webkit.WebView
+import android.webkit.JavascriptInterface
 import android.webkit.WebSettings
-import android.webkit.WebViewClient
+import android.webkit.WebView
+import android.webkit.JavascriptInterfaceClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import androidx.webkit.WebViewAssetLoader
@@ -110,6 +112,10 @@ class MainActivity : Activity(), LocationListener {
             setBackgroundColor(Color.parseColor("#050508"))
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
+            addJavascriptInterface(object {
+                @JavascriptInterface
+                fun onRoofClicked() { handler.post { showSunroofMenu() } }
+            }, "AndroidBridge")
             webViewClient = object : WebViewClient() {
                 override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
                     return assetLoader.shouldInterceptRequest(request.url)
@@ -140,6 +146,25 @@ class MainActivity : Activity(), LocationListener {
 
         root.addView(topBar); root.addView(cockpit); root.addView(dock); setContentView(root)
         startClock(); setupGPS(); startCloudSync()
+    }
+
+
+    private fun showSunroofMenu() {
+        val options = arrayOf(
+            "☀️ فتح الستارة البانورامية",
+            "🌑 إغلاق الستارة البانورامية",
+            "🪟 فتح فتحة السقف بالكامل",
+            "🔒 إغلاق فتحة السقف",
+            "💨 تهوية فتحة السقف (Tilt)"
+        )
+        AlertDialog.Builder(this)
+            .setTitle("التحكم بالسقف البانورامي والستارة")
+            .setItems(options) { _, which ->
+                val chosen = options[which]
+                val level = when (which) { 2 -> 2; 0, 4 -> 1; else -> 0 }
+                carWeb.evaluateJavascript("setSunroofState($level);", null)
+                triggerAction(chosen)
+            }.show()
     }
 
     private fun sync3D() {

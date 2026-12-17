@@ -79,6 +79,41 @@ try {
     lightMaterials.forEach(m => { if (m.emissive) { m.emissive.setHex(lightsOn ? 0xffffff : 0x220000); m.emissiveIntensity = lightsOn ? 2.5 : 0.4; } });
   };
 
+  
+  const raycaster = new THREE.Raycaster();
+  const pointer = new THREE.Vector2();
+  let downPos = { x: 0, y: 0 };
+
+  renderer.domElement.addEventListener('pointerdown', (e) => {
+    downPos = { x: e.clientX, y: e.clientY };
+  });
+
+  renderer.domElement.addEventListener('pointerup', (e) => {
+    const dist = Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y);
+    if (dist < 10 && carModel) {
+      pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+      pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
+      raycaster.setFromCamera(pointer, camera);
+      const hits = raycaster.intersectObject(carModel, true);
+      if (hits.length > 0) {
+        const hitPoint = hits[0].point;
+        const box = new THREE.Box3().setFromObject(carModel);
+        const relY = (hitPoint.y - box.min.y) / (box.max.y - box.min.y);
+        if (relY > 0.68 && window.AndroidBridge) {
+          window.AndroidBridge.onRoofClicked();
+        }
+      }
+    }
+  });
+
+  window.setSunroofState = function(openLevel) {
+    glassMaterials.forEach(m => {
+      m.transparent = true;
+      m.opacity = openLevel === 2 ? 0.05 : (openLevel === 1 ? 0.22 : 0.65);
+      m.needsUpdate = true;
+    });
+  };
+
   function animate() {
     requestAnimationFrame(animate);
     if (carSpeed > 0 && carModel) carModel.position.y = Math.sin(Date.now() * 0.02) * 0.008;
