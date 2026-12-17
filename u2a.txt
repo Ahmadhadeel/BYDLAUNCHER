@@ -1,0 +1,75 @@
+    private fun switchToPage(idx: Int) {
+        pageFlipper.displayedChild = idx
+        pageTabs.forEachIndexed { i, t ->
+            t.background = roundBg(if (i == idx) "#0284C7" else "#33FFFFFF", "#00000000", 14f)
+            t.setTextColor(if (i == idx) Color.WHITE else Color.parseColor("#CBD5E1"))
+        }
+    }
+
+    private fun buildPage1Tpms(assetLoader: WebViewAssetLoader): View {
+        val box = RelativeLayout(this)
+        val topCarWeb = WebView(this).apply {
+            layoutParams = RelativeLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+            setBackgroundColor(Color.TRANSPARENT)
+            settings.javaScriptEnabled = true
+            webViewClient = object : WebViewClient() {
+                override fun shouldInterceptRequest(v: WebView, req: WebResourceRequest) = assetLoader.shouldInterceptRequest(req.url)
+            }
+            loadUrl("https://" + "appassets.androidplatform.net" + "/assets/top_car.html")
+        }
+        box.addView(topCarWeb)
+
+        fun cornerTag(psi: String, temp: String, alignTop: Boolean, alignLeft: Boolean): LinearLayout {
+            return LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
+                background = roundBg("#800F172A", "#44FFFFFF", 16f); setPadding(14, 8, 14, 8)
+                layoutParams = RelativeLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                    addRule(if (alignTop) RelativeLayout.ALIGN_PARENT_TOP else RelativeLayout.ALIGN_PARENT_BOTTOM)
+                    addRule(if (alignLeft) RelativeLayout.ALIGN_PARENT_LEFT else RelativeLayout.ALIGN_PARENT_RIGHT)
+                    setMargins(8, 28, 8, 28)
+                }
+                addView(TextView(this@MainActivity).apply { text = psi; textSize = 22f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD })
+                addView(TextView(this@MainActivity).apply { text = temp; textSize = 13f; setTextColor(Color.parseColor("#38BDF8")); typeface = Typeface.DEFAULT_BOLD })
+            }
+        }
+        box.addView(cornerTag("2.5", "38°", true, true))
+        box.addView(cornerTag("2.5", "39°", true, false))
+        box.addView(cornerTag("2.4", "37°", false, true))
+        box.addView(cornerTag("2.5", "38°", false, false))
+        return box
+    }
+
+    private fun buildPage2OriginalBydHvac(): View {
+        val p2 = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL; setPadding(4, 4, 4, 4) }
+
+        val tempCard = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER
+            background = roundBg("#800F172A", "#38BDF8", 22f); setPadding(10, 14, 10, 14)
+        }
+        val tDisp = TextView(this).apply { text = "$cabinTemp.0°"; textSize = 36f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER; layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f) }
+        val btnMinus = hvacBtn("−") { _ -> cabinTemp = (cabinTemp - 1).coerceAtLeast(16); tDisp.text = "$cabinTemp.0°"; triggerAction("درجة الحرارة $cabinTemp") }
+        val btnPlus = hvacBtn("+") { _ -> cabinTemp = (cabinTemp + 1).coerceAtMost(30); tDisp.text = "$cabinTemp.0°"; triggerAction("درجة الحرارة $cabinTemp") }
+        tempCard.addView(btnMinus); tempCard.addView(tDisp); tempCard.addView(btnPlus)
+        p2.addView(tempCard)
+
+        val r1 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, 10, 0, 4) }
+        r1.addView(hvacBtn("A/C", true) { b -> acOn = !acOn; styleHvac(b, acOn); triggerAction(if (acOn) "تشغيل التكييف" else "إطفاء التكييف") })
+        r1.addView(hvacBtn("AUTO", true) { b -> autoOn = !autoOn; styleHvac(b, autoOn); triggerAction(if (autoOn) "تكييف أوتوماتيك" else "تكييف يدوي") })
+        p2.addView(r1)
+
+        val r2 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, 4, 0, 4) }
+        r2.addView(hvacBtn("الزجاج الأمامي") { b -> frontDefrost = !frontDefrost; styleHvac(b, frontDefrost); triggerAction("تدفئة الزجاج الأمامي") })
+        r2.addView(hvacBtn("الخلفي + المرايا") { b -> rearMirrorHeat = !rearMirrorHeat; styleHvac(b, rearMirrorHeat); triggerAction("تدفئة الزجاج الخلفي والمرايا") })
+        p2.addView(r2)
+
+        val r3 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, 4, 0, 4) }
+        r3.addView(hvacBtn("مقعد السائق") { b -> drvSeat = (drvSeat + 1) % 3; b.text = when(drvSeat){1->"❄️ سائق"; 2->"🔥 سائق"; else->"مقعد السائق"}; styleHvac(b, drvSeat != 0); triggerAction("مقعد السائق") })
+        r3.addView(hvacBtn("مقعد الراكب") { b -> pasSeat = (pasSeat + 1) % 3; b.text = when(pasSeat){1->"❄️ راكب"; 2->"🔥 راكب"; else->"مقعد الراكب"}; styleHvac(b, pasSeat != 0); triggerAction("مقعد الراكب") })
+        p2.addView(r3)
+
+        val r4 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, 4, 0, 0) }
+        r4.addView(hvacBtn("تدفئة المقود") { b -> steeringHeat = !steeringHeat; styleHvac(b, steeringHeat); triggerAction("تدفئة المقود") })
+        r4.addView(hvacBtn("المروحة: $fanSpeed") { b -> fanSpeed = (fanSpeed % 7) + 1; b.text = "المروحة: $fanSpeed"; triggerAction("المروحة $fanSpeed") })
+        p2.addView(r4)
+        return p2
+    }

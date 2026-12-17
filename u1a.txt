@@ -1,0 +1,66 @@
+package com.byd.launcher
+
+import android.Manifest
+import android.app.Activity
+import android.app.AlertDialog
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.*
+import android.graphics.drawable.GradientDrawable
+import android.location.Location
+import android.location.LocationListener
+import android.location.LocationManager
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.provider.MediaStore
+import android.speech.tts.TextToSpeech
+import android.view.*
+import android.webkit.*
+import android.widget.*
+import androidx.webkit.WebViewAssetLoader
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.text.SimpleDateFormat
+import java.util.*
+import kotlin.concurrent.thread
+
+class MainActivity : Activity(), LocationListener {
+    private lateinit var carWeb: WebView
+    private lateinit var clockText: TextView
+    private lateinit var topStatusText: TextView
+    private lateinit var speedBadge: TextView
+    private lateinit var pageFlipper: ViewFlipper
+    private val pageTabs = mutableListOf<TextView>()
+    private var tts: TextToSpeech? = null
+    private val handler = Handler(Looper.getMainLooper())
+    private var lastLat = 0.0; private var lastLng = 0.0; private var currentSpeed = 0
+    private var cabinTemp = 24; private var outsideTemp = "29°"
+    private var winOpen = false; private var doorsOpen = false; private var lightsOn = false
+    private var acOn = true; private var autoOn = true; private var frontDefrost = false; private var rearMirrorHeat = false
+    private var steeringHeat = false; private var drvSeat = 0; private var pasSeat = 0; private var fanSpeed = 3
+    private var lastExecutedCmd = ""; private var weatherFetched = false; private var downX = 0f
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        window.decorView.systemUiVisibility = (View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY)
+        tts = TextToSpeech(this) { if (it == TextToSpeech.SUCCESS) tts?.language = Locale("ar") }
+
+        val root = FrameLayout(this)
+        val assetLoader = WebViewAssetLoader.Builder().addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this)).build()
+
+        carWeb = WebView(this).apply {
+            layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+            settings.javaScriptEnabled = true; settings.domStorageEnabled = true
+            addJavascriptInterface(object {
+                @JavascriptInterface
+                fun onPartTouched(part: String) { handler.post { showPartControlMenu(part) } }
+            }, "AndroidBridge")
+            webViewClient = object : WebViewClient() {
+                override fun shouldInterceptRequest(v: WebView, req: WebResourceRequest) = assetLoader.shouldInterceptRequest(req.url)
+            }
+            loadUrl("https://" + "appassets.androidplatform.net" + "/assets/car3d.html")
+        }
+        root.addView(carWeb)

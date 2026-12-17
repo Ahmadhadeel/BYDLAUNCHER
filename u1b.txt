@@ -1,0 +1,68 @@
+        val overlay = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; setPadding(18, 12, 18, 14)
+            layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+        }
+
+        val topBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(8, 0, 8, 8) }
+        clockText = TextView(this).apply { textSize = 22f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD; setShadowLayer(4f, 0f, 2f, Color.BLACK) }
+        topStatusText = TextView(this).apply {
+            text = "   188 km  •  88% ⚡  •  P R N D   |   🌍 29°  🏠 24°  •  🍃 PM2.5: 12  •  🧭 شمال"
+            textSize = 13f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD; setShadowLayer(4f, 0f, 2f, Color.BLACK)
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        speedBadge = TextView(this).apply {
+            text = "0 KM/H"; textSize = 14f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD
+            background = roundBg("#CC0F172A", "#38BDF8", 16f); setPadding(14, 6, 14, 6)
+        }
+        topBar.addView(clockText); topBar.addView(topStatusText); topBar.addView(speedBadge)
+
+        val contentRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f) }
+
+        val leftGlassCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = roundBg("#990F172A", "#66FFFFFF", 28f)
+            setPadding(12, 10, 12, 12)
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.36f)
+        }
+
+        val tabsRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; setPadding(0, 0, 0, 8) }
+        pageTabs.clear()
+        listOf("🛞 الإطارات", "❄️ التكييف", "⊞ التطبيقات").forEachIndexed { idx, title ->
+            val tab = TextView(this).apply {
+                text = title; textSize = 11.5f; typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER; setPadding(6, 8, 6, 8)
+                setTextColor(if (idx == 0) Color.WHITE else Color.parseColor("#CBD5E1"))
+                background = roundBg(if (idx == 0) "#0284C7" else "#33FFFFFF", "#00000000", 14f)
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { setMargins(3, 0, 3, 0) }
+                setOnClickListener { switchToPage(idx) }
+            }
+            pageTabs.add(tab); tabsRow.addView(tab)
+        }
+        leftGlassCard.addView(tabsRow)
+
+        pageFlipper = object : ViewFlipper(this) {
+            override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+                when (ev.action) {
+                    MotionEvent.ACTION_DOWN -> downX = ev.x
+                    MotionEvent.ACTION_UP -> {
+                        val diff = ev.x - downX
+                        if (diff < -70) { switchToPage((displayedChild + 1) % 3); return true }
+                        if (diff > 70) { switchToPage((displayedChild + 2) % 3); return true }
+                    }
+                }
+                return super.dispatchTouchEvent(ev)
+            }
+        }.apply { layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f) }
+
+        pageFlipper.addView(buildPage1Tpms(assetLoader))
+        pageFlipper.addView(buildPage2OriginalBydHvac())
+        pageFlipper.addView(buildPage3Apps())
+        leftGlassCard.addView(pageFlipper)
+
+        contentRow.addView(leftGlassCard)
+        contentRow.addView(View(this).apply { layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.64f) })
+
+        overlay.addView(topBar); overlay.addView(contentRow)
+        root.addView(overlay)
+        setContentView(root)
+        startClock(); setupGPS(); startCloudSync()
+    }
