@@ -19,9 +19,8 @@ import android.speech.tts.TextToSpeech
 import android.view.*
 import android.widget.*
 import android.webkit.WebView
-import android.webkit.JavascriptInterface
 import android.webkit.WebSettings
-import android.webkit.WebView
+import android.webkit.JavascriptInterface
 import android.webkit.WebViewClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
