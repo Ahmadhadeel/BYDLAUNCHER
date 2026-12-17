@@ -616,7 +616,14 @@ class MainActivity : Activity(), LocationListener {
 
     override fun onLocationChanged(loc: Location) {
         currentSpeed = (loc.speed * 3.6).toInt(); lastLat = loc.latitude; lastLng = loc.longitude
-        speedBadge.text = "$currentSpeed KM/H";
+        speedBadge.text = "$currentSpeed KM/H"
+        bigSpeedText.text = "$currentSpeed"
+        powerValText.text = String.format(Locale.ENGLISH, "%.1f kW", if (currentSpeed == 0) 0.4 else currentSpeed * 0.28)
+        if (lastLoc != null && currentSpeed > 2) {
+            tripKm += (lastLoc!!.distanceTo(loc) / 1000.0)
+            tripValText.text = String.format(Locale.ENGLISH, "%.1f km", tripKm)
+        }
+        lastLoc = loc
         if (currentSpeed > speedLimit) {
             speedBadge.background = roundBg("#EF4444", "#FFFFFF", 16f)
             if (System.currentTimeMillis() - lastSpeedWarnTime > 12000L) {
@@ -625,7 +632,8 @@ class MainActivity : Activity(), LocationListener {
             }
         } else {
             speedBadge.background = roundBg("#CC0F172A", "#38BDF8", 16f)
-        } bigSpeedText.text = "$currentSpeed"; powerValText.text = String.format(Locale.ENGLISH, "%.1f kW", if (currentSpeed == 0) 0.4 else currentSpeed * 0.28); sync3D()
+        }
+        sync3D()
         if (!weatherFetched && lastLat != 0.0) { weatherFetched = true; thread { try { val wUrl = "https://" + "api." + "open-meteo.com" + "/v1/forecast?latitude=$lastLat&longitude=$lastLng&current_weather=true"; val temp = JSONObject(URL(wUrl).readText()).getJSONObject("current_weather").getDouble("temperature").toInt(); handler.post { outsideTemp = "$temp°"; topStatusText.text = "   188 km  •  88% ⚡  •  P R N D   |   🌍 $outsideTemp  🚘 $cabinTemp°  •  🍃 PM2.5: 12  •  🧭 شمال" } } catch (e: Exception) { weatherFetched = false } } }
     }
 
