@@ -11,6 +11,10 @@ import android.graphics.drawable.GradientDrawable
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
 import android.media.AudioManager
 import android.os.Bundle
 import android.os.Handler
@@ -97,7 +101,7 @@ class TopCarTpmsView(context: Context) : View(context) {
     }
 }
 
-class MainActivity : Activity(), LocationListener {
+class MainActivity : Activity(), LocationListener, SensorEventListener {
     private lateinit var carWeb: WebView
     private lateinit var clockText: TextView
     private lateinit var topStatusText: TextView
@@ -115,7 +119,7 @@ class MainActivity : Activity(), LocationListener {
     private var winOpen = false; private var doorsOpen = false; private var lightsOn = false
     private var acOn = true; private var autoOn = true; private var frontDefrost = false; private var rearMirrorHeat = false
     private var steeringHeat = false; private var drvSeat = 0; private var pasSeat = 0; private var fanSpeed = 3
-    private var lastExecutedCmd = ""; private var radarActive = false; private var themeIdx = 0; private var blinkerState = 0; private var driveMode = 1; private var speedLimit = 100; private var washMode = false; private var campMode = false; private var lastSpeedWarnTime = 0L; private var isCharging = false; private var maxTripSpeed = 0; private val driveBtns = mutableListOf<TextView>(); private var weatherFetched = false; private var downX = 0f
+    private var lastExecutedCmd = ""; private var radarActive = false; private var themeIdx = 0; private var blinkerState = 0; private var driveMode = 1; private var speedLimit = 100; private var washMode = false; private var campMode = false; private var lastSpeedWarnTime = 0L; private var isCharging = false; private var maxTripSpeed = 0; private var tiltDeg = 0; private lateinit var tiltText: TextView; private lateinit var screensaverBox: FrameLayout; private lateinit var bigSaverClock: TextView private val driveBtns = mutableListOf<TextView>(); private var weatherFetched = false; private var downX = 0f
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -265,6 +269,24 @@ class MainActivity : Activity(), LocationListener {
         val rightArea = RelativeLayout(this).apply {
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.63f)
         }
+        val camAnglesBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER
+            background = roundBg("#800F172A", "#33FFFFFF", 18f); setPadding(8, 4, 8, 4)
+            layoutParams = RelativeLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                addRule(RelativeLayout.ALIGN_PARENT_TOP); addRule(RelativeLayout.ALIGN_PARENT_RIGHT); setMargins(0, 6, 8, 0)
+            }
+        }
+        listOf("🎥 أمامي" to 0, "🎥 جانبي" to 1, "🎥 علوي" to 2).forEach { (lbl, idx) ->
+            camAnglesBar.addView(TextView(this).apply {
+                text = lbl; textSize = 11f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD; setPadding(10, 4, 10, 4)
+                setOnClickListener { carWeb.evaluateJavascript("setCameraAngle($idx);", null) }
+            })
+        }
+        camAnglesBar.addView(TextView(this).apply {
+            text = "🕰️ عرض"; textSize = 11f; setTextColor(Color.parseColor("#38BDF8")); typeface = Typeface.DEFAULT_BOLD; setPadding(10, 4, 10, 4)
+            setOnClickListener { enterScreensaver() }
+        })
+        rightArea.addView(camAnglesBar)
         val quickDock = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER
             background = roundBg("#990F172A", "#44FFFFFF", 22f); setPadding(14, 8, 14, 8)
@@ -293,7 +315,22 @@ class MainActivity : Activity(), LocationListener {
         contentRow.addView(rightArea)
 
         overlay.addView(topBar); overlay.addView(contentRow)
-        root.addView(overlay); setContentView(root)
+        screensaverBox = FrameLayout(this).apply {
+            visibility = View.GONE
+            layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+            setOnClickListener { exitScreensaver() }
+        }
+        bigSaverClock = TextView(this).apply {
+            text = "19:30"; textSize = 68f; setTextColor(Color.WHITE); typeface = Typeface.create("sans-serif-thin", Typeface.BOLD)
+            setShadowLayer(12f, 0f, 4f, Color.BLACK)
+            layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                gravity = Gravity.TOP or Gravity.START; setMargins(42, 32, 0, 0)
+            }
+        }
+        screensaverBox.addView(bigSaverClock)
+        root.addView(overlay); root.addView(screensaverBox); setContentView(root)
+        val sm = getSystemService(Context.SENSOR_SERVICE) as SensorManager
+        sm.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)?.let { sm.registerListener(this, it, SensorManager.SENSOR_DELAY_UI) }
         startClock(); setupGPS(); startCloudSync()
         handler.postDelayed({
             carWeb.evaluateJavascript("playWelcomeShow();", null)
@@ -362,7 +399,8 @@ class MainActivity : Activity(), LocationListener {
         scoreRow.addView(ScoreRingView(this).apply { layoutParams = LinearLayout.LayoutParams(80, 80) })
         val scTxt = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(12, 0, 0, 0); layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f) }
         scTxt.addView(TextView(this).apply { text = "كفاءة القيادة: 99%"; textSize = 14f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD })
-        scTxt.addView(TextView(this).apply { text = "أداء مثالي للبطارية والمحرك"; textSize = 11f; setTextColor(Color.parseColor("#CBD5E1")) })
+        tiltText = TextView(this).apply { text = "🧭 زاوية الميلان: 0° (مستوٍ)"; textSize = 11f; setTextColor(Color.parseColor("#38BDF8")); typeface = Typeface.DEFAULT_BOLD }
+        scTxt.addView(tiltText)
         scoreRow.addView(scTxt); p0.addView(scoreRow)
 
         val extRow = LinearLayout(this).apply {
@@ -635,9 +673,32 @@ class MainActivity : Activity(), LocationListener {
         }.show()
     }
 
+
+    private fun enterScreensaver() {
+        screensaverBox.visibility = View.VISIBLE
+        carWeb.evaluateJavascript("setScreensaver(true); setDayNightMode(true);", null)
+    }
+
+    private fun exitScreensaver() {
+        screensaverBox.visibility = View.GONE
+        carWeb.evaluateJavascript("setScreensaver(false); setDayNightMode(false);", null)
+    }
+
+    override fun onSensorChanged(event: SensorEvent?) {
+        if (event?.sensor?.type == Sensor.TYPE_ACCELEROMETER) {
+            val pitch = Math.toDegrees(Math.atan2(event.values[0].toDouble(), event.values[2].toDouble())).toInt()
+            val cleanPitch = (pitch - 45).coerceIn(-25, 25)
+            if (Math.abs(cleanPitch - tiltDeg) >= 2) {
+                tiltDeg = cleanPitch
+                tiltText.text = "🧭 زاوية الميلان: ${tiltDeg}° (${if (tiltDeg > 2) "صعود" else if (tiltDeg < -2) "نزول" else "مستوٍ"})"
+            }
+        }
+    }
+    override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
+
     private fun sync3D() { carWeb.evaluateJavascript("setCarState($winOpen, $doorsOpen, $lightsOn, $currentSpeed);", null) }
     private fun triggerAction(msg: String) { tts?.speak(msg, TextToSpeech.QUEUE_FLUSH, null, null); sendBroadcast(Intent("com.byd.action.CONTROL").putExtra("cmd", msg)) }
-    private fun startClock() { val tf = SimpleDateFormat("HH:mm", Locale.ENGLISH); handler.post(object : Runnable { override fun run() { clockText.text = tf.format(Date());
+    private fun startClock() { val tf = SimpleDateFormat("HH:mm", Locale.ENGLISH); handler.post(object : Runnable { override fun run() { val nowStr = tf.format(Date()); clockText.text = nowStr; if (::bigSaverClock.isInitialized) bigSaverClock.text = nowStr;
                 val hr = Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
                 val nightNow = (hr >= 18 || hr < 6);
                 carWeb.evaluateJavascript("setDayNightMode($nightNow);", null); handler.postDelayed(this, 1000) } }) }

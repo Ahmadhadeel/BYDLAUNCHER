@@ -96,6 +96,29 @@ chargeRing.position.y = -0.38;
 scene.add(chargeRing);
 let isCharging = false;
 
+const carpetGeo = new THREE.PlaneGeometry(2.2, 0.75);
+const carpetMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.0, side: THREE.DoubleSide });
+const leftCarpet = new THREE.Mesh(carpetGeo, carpetMat);
+leftCarpet.rotation.x = -Math.PI / 2; leftCarpet.position.set(1.25, -0.395, 0);
+const rightCarpet = new THREE.Mesh(carpetGeo, carpetMat);
+rightCarpet.rotation.x = -Math.PI / 2; rightCarpet.position.set(-1.25, -0.395, 0);
+scene.add(leftCarpet); scene.add(rightCarpet);
+
+let targetCamPos = null;
+window.setCameraAngle = function(angle) {
+  const w = window.innerWidth, ht = window.innerHeight;
+  const dist = Math.max(4.6, 7.6 / Math.min(w / ht, 2.2));
+  if (angle === 0) targetCamPos = new THREE.Vector3(0.05, dist * 0.22, dist * 1.02); // أمامي
+  else if (angle === 1) targetCamPos = new THREE.Vector3(dist * 1.02, dist * 0.24, 0.05); // جانبي
+  else targetCamPos = new THREE.Vector3(0.1, dist * 0.95, dist * 0.35); // علوي
+};
+
+window.setScreensaver = function(active) {
+  controls.autoRotate = active;
+  controls.autoRotateSpeed = 1.2;
+};
+
+
 window.setChargingMode = function(charging) {
   isCharging = charging;
   cabinLight.color.setHex(charging ? 0x10b981 : 0x38bdf8);
@@ -108,6 +131,7 @@ window.playWelcomeShow = function() {
     const on = (flashes % 2 === 0);
     headBeam.intensity = on ? 3.8 : 0.0;
     tailBeam.intensity = on ? 3.2 : 0.0;
+    carpetMat.opacity = on ? 0.65 : 0.0;
     flashes++;
     if (flashes > 5) clearInterval(iv);
   }, 260);
@@ -199,6 +223,7 @@ window.setBlinker = function(mode) { blinkerMode = mode; };
 window.setCarState = function(winOpen, doorsOpen, lightsOn, speed) {
   carSpeed = speed;
   doorsTargetOpen = doorsOpen;
+  carpetMat.opacity = doorsOpen ? 0.55 : 0.0;
   headBeam.intensity = lightsOn ? 3.2 : 0.0;
   tailBeam.intensity = lightsOn ? 2.6 : 0.0;
   glassMaterials.forEach(m => { m.transparent = true; m.opacity = winOpen ? 0.08 : 0.45; m.needsUpdate = true; });
@@ -233,6 +258,10 @@ function animate() {
     chargeRing.scale.set(sc, sc, 1);
   } else {
     chargeRing.material.opacity = 0.0;
+  }
+  if (targetCamPos) {
+    camera.position.lerp(targetCamPos, 0.08);
+    if (camera.position.distanceTo(targetCamPos) < 0.05) targetCamPos = null;
   }
   controls.update(); renderer.render(scene, camera);
 }
