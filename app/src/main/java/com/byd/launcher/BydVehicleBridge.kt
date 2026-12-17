@@ -1,0 +1,95 @@
+package com.byd.launcher
+
+import android.content.Context
+import android.content.Intent
+
+object BydVehicleBridge {
+    private var acDev: Any? = null
+    private var bodyDev: Any? = null
+    private var energyDev: Any? = null
+    private var tyreDev: Any? = null
+    var isRealBydCar = false
+        private set
+
+    fun init(context: Context) {
+        try {
+            acDev = invokeDevice(context, "android.hardware.bydauto.ac.BYDAutoAcDevice")
+            bodyDev = invokeDevice(context, "android.hardware.bydauto.bodywork.BYDAutoBodyworkDevice")
+            energyDev = invokeDevice(context, "android.hardware.bydauto.energy.BYDAutoEnergyDevice")
+            tyreDev = invokeDevice(context, "android.hardware.bydauto.tyre.BYDAutoTyreDevice")
+            isRealBydCar = (acDev != null || bodyDev != null || energyDev != null)
+        } catch (e: Exception) {
+            isRealBydCar = false
+        }
+    }
+
+    private fun invokeDevice(ctx: Context, className: String): Any? {
+        return try {
+            val cls = Class.forName(className)
+            val method = cls.getMethod("getInstance", Context::class.java)
+            method.invoke(null, ctx)
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    fun getBatterySoc(): Int {
+        return try {
+            val res = energyDev?.javaClass?.getMethod("getElecPercentageValue")?.invoke(energyDev) as? Int
+            if (res != null && res in 1..100) res else 88
+        } catch (e: Exception) { 88 }
+    }
+
+    fun getEvRangeKm(): Int {
+        return try {
+            val res = energyDev?.javaClass?.getMethod("getMileageNumber", Int::class.javaPrimitiveType)?.invoke(energyDev, 1) as? Int
+            if (res != null && res > 0) res else 450
+        } catch (e: Exception) { 450 }
+    }
+
+    fun getTirePressure(wheelIdx: Int): Float {
+        return try {
+            val kpa = tyreDev?.javaClass?.getMethod("getTyrePressureValue", Int::class.javaPrimitiveType)?.invoke(tyreDev, wheelIdx + 1) as? Int
+            if (kpa != null && kpa > 50) (kpa / 100f) else 2.5f
+        } catch (e: Exception) { 2.5f }
+    }
+
+    fun setAcTemperature(tempC: Int) {
+        try {
+            acDev?.javaClass?.getMethod("setAcTemperature", Int::class.javaPrimitiveType, Int::class.javaPrimitiveType)?.invoke(acDev, 1, tempC)
+            acDev?.javaClass?.getMethod("setAcTemperature", Int::class.javaPrimitiveType, Int::class.javaPrimitiveType)?.invoke(acDev, 2, tempC)
+        } catch (e: Exception) {}
+    }
+
+    fun setAcPower(on: Boolean) {
+        try {
+            acDev?.javaClass?.getMethod("setAcStartState", Int::class.javaPrimitiveType)?.invoke(acDev, if (on) 1 else 0)
+        } catch (e: Exception) {}
+    }
+
+    fun setSunroofLevel(lvl: Int) {
+        try {
+            val pct = when (lvl) { 2 -> 100; 1 -> 50; else -> 0 }
+            bodyDev?.javaClass?.getMethod("setSunroofPosition", Int::class.javaPrimitiveType)?.invoke(bodyDev, pct)
+        } catch (e: Exception) {}
+    }
+
+    fun setAllWindows(open: Boolean) {
+        try {
+            val pos = if (open) 100 else 0
+            for (w in 1..4) {
+                bodyDev?.javaClass?.getMethod("setWindowPosition", Int::class.javaPrimitiveType, Int::class.javaPrimitiveType)?.invoke(bodyDev, w, pos)
+            }
+        } catch (e: Exception) {}
+    }
+
+    fun dispatchHardwareCommand(context: Context, cmd: String) {
+        context.sendBroadcast(Intent("com.byd.action.HARDWARE_CONTROL").putExtra("command", cmd))
+        when {
+            cmd.contains("تشغيل التكييف") -> setAcPower(true)
+            cmd.contains("إطفاء التكييف") -> setAcPower(false)
+            cmd.contains("فتح جميع النوافذ") -> setAllWindows(true)
+            cmd.contains("إغلاق جميع النوافذ") -> setAllWindows(false)
+        }
+    }
+}

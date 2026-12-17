@@ -174,6 +174,7 @@ class MainActivity : Activity(), LocationListener, SensorEventListener {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.decorView.systemUiVisibility = (View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY)
+        BydVehicleBridge.init(this)
         tts = TextToSpeech(this) { if (it == TextToSpeech.SUCCESS) tts?.language = Locale("ar") }
 
         val root = FrameLayout(this)
@@ -401,7 +402,7 @@ class MainActivity : Activity(), LocationListener, SensorEventListener {
             text = "🪪 ENG. AHMAD DAGHER EDITION"; textSize = 11f; setTextColor(Color.parseColor("#FDE047")); typeface = Typeface.DEFAULT_BOLD
         })
         ownerPlaque.addView(TextView(this).apply {
-            text = "2024 BYD SONG PLUS • CLOUD ENCRYPTED"; textSize = 9.5f; setTextColor(Color.parseColor("#CBD5E1"))
+            text = if (BydVehicleBridge.isRealBydCar) "2024 BYD SONG PLUS • CAN-BUS ACTIVE 🟢" else "2024 BYD SONG PLUS • SIMULATOR READY 🔵"; textSize = 9.5f; setTextColor(Color.parseColor("#CBD5E1"))
         })
         rightArea.addView(ownerPlaque)
         rightArea.addView(camAnglesBar)
@@ -471,7 +472,7 @@ class MainActivity : Activity(), LocationListener, SensorEventListener {
         p0.addView(TextView(this).apply { text = "KM/H"; textSize = 12f; setTextColor(Color.parseColor("#38BDF8")); gravity = Gravity.CENTER; setPadding(0, 0, 0, 10) })
 
         val statsRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
-        val batBox = statPill("Battery", "88%").apply {
+        val batBox = statPill("Battery", "${BydVehicleBridge.getBatterySoc()}%").apply {
             setOnClickListener {
                 isCharging = !isCharging
                 carWeb.evaluateJavascript("setChargingMode($isCharging);", null)
@@ -596,8 +597,8 @@ class MainActivity : Activity(), LocationListener, SensorEventListener {
             background = roundBg("#800F172A", "#38BDF8", 22f); setPadding(10, 14, 10, 14)
         }
         val tDisp = TextView(this).apply { text = "$cabinTemp.0°"; textSize = 36f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER; layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f) }
-        val btnMinus = hvacBtn("−") { _ -> cabinTemp = (cabinTemp - 1).coerceAtLeast(16); tDisp.text = "$cabinTemp.0°"; triggerAction("درجة الحرارة $cabinTemp") }
-        val btnPlus = hvacBtn("+") { _ -> cabinTemp = (cabinTemp + 1).coerceAtMost(30); tDisp.text = "$cabinTemp.0°"; triggerAction("درجة الحرارة $cabinTemp") }
+        val btnMinus = hvacBtn("−") { _ -> cabinTemp = (cabinTemp - 1).coerceAtLeast(16); tDisp.text = "$cabinTemp.0°"; BydVehicleBridge.setAcTemperature(cabinTemp); triggerAction("درجة الحرارة $cabinTemp") }
+        val btnPlus = hvacBtn("+") { _ -> cabinTemp = (cabinTemp + 1).coerceAtMost(30); tDisp.text = "$cabinTemp.0°"; BydVehicleBridge.setAcTemperature(cabinTemp); triggerAction("درجة الحرارة $cabinTemp") }
         tempCard.addView(btnMinus); tempCard.addView(tDisp); tempCard.addView(btnPlus)
         p2.addView(tempCard)
 
@@ -655,7 +656,7 @@ class MainActivity : Activity(), LocationListener, SensorEventListener {
                 val opts = arrayOf("☀️ فتح الستارة البانورامية", "🌑 إغلاق الستارة البانورامية", "🪟 فتح فتحة السقف بالكامل", "🔒 إغلاق فتحة السقف", "💨 تهوية فتحة السقف")
                 AlertDialog.Builder(this).setTitle("السقف البانورامي والستارة").setItems(opts) { _, w ->
                     val lvl = when (w) { 2 -> 2; 0, 4 -> 1; else -> 0 }
-                    carWeb.evaluateJavascript("setSunroofState($lvl);", null); triggerAction(opts[w])
+                    BydVehicleBridge.setSunroofLevel(lvl); carWeb.evaluateJavascript("setSunroofState($lvl);", null); triggerAction(opts[w])
                 }.show()
             }
             "TRUNK" -> {
@@ -1007,7 +1008,7 @@ class MainActivity : Activity(), LocationListener, SensorEventListener {
     }
 
     private fun sync3D() { carWeb.evaluateJavascript("setCarState($winOpen, $doorsOpen, $lightsOn, $currentSpeed);", null) }
-    private fun triggerAction(msg: String) { tts?.speak(msg, TextToSpeech.QUEUE_FLUSH, null, null); sendBroadcast(Intent("com.byd.action.CONTROL").putExtra("cmd", msg)) }
+    private fun triggerAction(msg: String) { tts?.speak(msg, TextToSpeech.QUEUE_FLUSH, null, null); BydVehicleBridge.dispatchHardwareCommand(this, msg) }
     private fun startClock() { val tf = SimpleDateFormat("HH:mm", Locale.ENGLISH); handler.post(object : Runnable { override fun run() { val nowStr = tf.format(Date()); clockText.text = nowStr; if (::bigSaverClock.isInitialized) bigSaverClock.text = nowStr;
                 for ((pName, pTime) in prayerMap) {
                     if (nowStr == pTime && lastAnnouncedPrayer != "$pName-$pTime") {
