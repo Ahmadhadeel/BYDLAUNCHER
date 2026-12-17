@@ -143,7 +143,7 @@ class MainActivity : Activity(), LocationListener {
         val topBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(8, 0, 8, 8) }
         clockText = TextView(this).apply { textSize = 22f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD; setShadowLayer(4f, 0f, 2f, Color.BLACK) }
         topStatusText = TextView(this).apply {
-            text = "   188 km  •  88% ⚡  •  P R N D   |   🌍 29°  🏠 24°  •  🍃 PM2.5: 12  •  🧭 شمال"
+            text = "   188 km  •  88% ⚡  •  P R N D   |   🌍 29°  🚘 24°  •  🍃 PM2.5: 12  •  🧭 شمال"
             textSize = 13f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD; setShadowLayer(4f, 0f, 2f, Color.BLACK)
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         }
@@ -259,11 +259,6 @@ class MainActivity : Activity(), LocationListener {
         scTxt.addView(TextView(this).apply { text = "أداء مثالي للبطارية والمحرك"; textSize = 11f; setTextColor(Color.parseColor("#CBD5E1")) })
         scoreRow.addView(scTxt); p0.addView(scoreRow)
 
-        val mediaRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; background = roundBg("#660F172A", "#33FFFFFF", 18f); setPadding(8, 8, 8, 8) }
-        mediaRow.addView(hvacBtn("⏮") { sendMediaKey(KeyEvent.KEYCODE_MEDIA_PREVIOUS) })
-        mediaRow.addView(hvacBtn("⏯ تشغيل / إيقاف", true) { sendMediaKey(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) })
-        mediaRow.addView(hvacBtn("⏭") { sendMediaKey(KeyEvent.KEYCODE_MEDIA_NEXT) })
-        p0.addView(mediaRow)
         return p0
     }
 
@@ -436,7 +431,7 @@ class MainActivity : Activity(), LocationListener {
     override fun onLocationChanged(loc: Location) {
         currentSpeed = (loc.speed * 3.6).toInt(); lastLat = loc.latitude; lastLng = loc.longitude
         speedBadge.text = "$currentSpeed KM/H"; bigSpeedText.text = "$currentSpeed"; powerValText.text = String.format(Locale.ENGLISH, "%.1f kW", if (currentSpeed == 0) 0.4 else currentSpeed * 0.28); sync3D()
-        if (!weatherFetched && lastLat != 0.0) { weatherFetched = true; thread { try { val wUrl = "https://" + "api." + "open-meteo.com" + "/v1/forecast?latitude=$lastLat&longitude=$lastLng&current_weather=true"; val temp = JSONObject(URL(wUrl).readText()).getJSONObject("current_weather").getDouble("temperature").toInt(); handler.post { outsideTemp = "$temp°"; topStatusText.text = "   188 km  •  88% ⚡  •  P R N D   |   🌍 $outsideTemp  🏠 $cabinTemp°  •  🍃 PM2.5: 12  •  🧭 شمال" } } catch (e: Exception) { weatherFetched = false } } }
+        if (!weatherFetched && lastLat != 0.0) { weatherFetched = true; thread { try { val wUrl = "https://" + "api." + "open-meteo.com" + "/v1/forecast?latitude=$lastLat&longitude=$lastLng&current_weather=true"; val temp = JSONObject(URL(wUrl).readText()).getJSONObject("current_weather").getDouble("temperature").toInt(); handler.post { outsideTemp = "$temp°"; topStatusText.text = "   188 km  •  88% ⚡  •  P R N D   |   🌍 $outsideTemp  🚘 $cabinTemp°  •  🍃 PM2.5: 12  •  🧭 شمال" } } catch (e: Exception) { weatherFetched = false } } }
     }
 
     override fun onRequestPermissionsResult(rc: Int, p: Array<out String>, gr: IntArray) { if (rc == 101 && gr.isNotEmpty() && gr[0] == PackageManager.PERMISSION_GRANTED) setupGPS() }
