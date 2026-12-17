@@ -1,0 +1,245 @@
+package com.byd.launcher
+
+import android.Manifest
+import android.app.Activity
+import android.app.AlertDialog
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.*
+import android.graphics.drawable.GradientDrawable
+import android.location.Location
+import android.location.LocationListener
+import android.location.LocationManager
+import android.media.AudioManager
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.provider.MediaStore
+import android.speech.tts.TextToSpeech
+import android.view.*
+import android.webkit.*
+import android.widget.*
+import androidx.webkit.WebViewAssetLoader
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.text.SimpleDateFormat
+import java.util.*
+import kotlin.concurrent.thread
+import kotlin.math.min
+
+class ScoreRingView(context: Context) : View(context) {
+    var score = 99
+    private val bgP = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 10f; color = Color.parseColor("#334155") }
+    private val fgP = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 10f; strokeCap = Paint.Cap.ROUND; color = Color.parseColor("#10B981") }
+    private val txtP = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#0F172A"); textAlign = Paint.Align.CENTER; typeface = Typeface.DEFAULT_BOLD }
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        val s = min(width, height).toFloat()
+        if (s <= 0) return
+        val r = s * 0.36f; val cx = width / 2f; val cy = height / 2f + 6f
+        val rect = RectF(cx - r, cy - r, cx + r, cy + r)
+        canvas.drawArc(rect, 0f, 360f, false, bgP)
+        canvas.drawArc(rect, -90f, (score / 100f) * 360f, false, fgP)
+        txtP.textSize = s * 0.28f
+        canvas.drawText(score.toString(), cx, cy + txtP.textSize * 0.35f, txtP)
+    }
+}
+
+class TpmsVisualView(context: Context) : View(context) {
+    var pressures = floatArrayOf(2.5f, 2.5f, 2.4f, 2.5f)
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val txtPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Typeface.DEFAULT_BOLD; textAlign = Paint.Align.CENTER; color = Color.parseColor("#1E293B") }
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        val w = width.toFloat(); val h = height.toFloat()
+        if (w <= 0 || h <= 0) return
+        val cx = w / 2f; val cy = h / 2f + 6f
+        val bw = h * 0.22f; val bh = h * 0.38f
+        val body = RectF(cx - bw, cy - bh, cx + bw, cy + bh)
+        paint.style = Paint.Style.FILL; paint.color = Color.parseColor("#93C5FD")
+        canvas.drawRoundRect(body, 14f, 14f, paint)
+        paint.style = Paint.Style.STROKE; paint.strokeWidth = 2f; paint.color = Color.parseColor("#2563EB")
+        canvas.drawRoundRect(body, 14f, 14f, paint)
+        val pts = listOf(Triple(cx - bw * 1.15f, cy - bh * 0.55f, 0), Triple(cx + bw * 1.15f, cy - bh * 0.55f, 1), Triple(cx - bw * 1.15f, cy + bh * 0.55f, 2), Triple(cx + bw * 1.15f, cy + bh * 0.55f, 3))
+        txtPaint.textSize = (h * 0.14f).coerceIn(16f, 24f)
+        for ((wx, wy, i) in pts) {
+            paint.style = Paint.Style.FILL; paint.color = Color.parseColor("#10B981")
+            canvas.drawRoundRect(RectF(wx - 5f, wy - 12f, wx + 5f, wy + 12f), 4f, 4f, paint)
+            val tx = if (i % 2 == 0) wx - bw * 1.1f else wx + bw * 1.1f
+            canvas.drawText(String.format(Locale.ENGLISH, "%.1f", pressures[i]), tx, wy + txtPaint.textSize * 0.35f, txtPaint)
+        }
+    }
+}
+
+class MainActivity : Activity(), LocationListener {
+    private lateinit var carWeb: WebView
+    private lateinit var speedNumText: TextView
+    private lateinit var tempTopText: TextView
+    private lateinit var tripValText: TextView
+    private lateinit var powerValText: TextView
+    private lateinit var clockText: TextView
+    private lateinit var compassTopText: TextView
+    private var tts: TextToSpeech? = null
+    private val handler = Handler(Looper.getMainLooper())
+    private var lastLat = 0.0; private var lastLng = 0.0; private var currentSpeed = 0
+    private var tripKm = 0.0; private var lastLoc: Location? = null
+    private var cabinTemp = 22; private var outsideTemp = "25°C"
+    private var winOpen = false; private var doorsOpen = false; private var lightsOn = false
+    private var lastExecutedCmd = ""; private var weatherFetched = false
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        window.decorView.systemUiVisibility = (View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY)
+        tts = TextToSpeech(this) { if (it == TextToSpeech.SUCCESS) tts?.language = Locale("ar") }
+
+        val root = FrameLayout(this)
+
+        val assetLoader = WebViewAssetLoader.Builder().addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this)).build()
+        carWeb = WebView(this).apply {
+            layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+            settings.javaScriptEnabled = true; settings.domStorageEnabled = true
+            addJavascriptInterface(object {
+                @JavascriptInterface
+                fun onPartTouched(part: String) { handler.post { showPartControlMenu(part) } }
+            }, "AndroidBridge")
+            webViewClient = object : WebViewClient() {
+                override fun shouldInterceptRequest(v: WebView, req: WebResourceRequest) = assetLoader.shouldInterceptRequest(req.url)
+            }
+            loadUrl("https://" + "appassets.androidplatform.net" + "/assets/car3d.html")
+        }
+        root.addView(carWeb)
+
+        val uiOverlay = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; setPadding(22, 16, 22, 14)
+            layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+        }
+
+        val topBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(6, 0, 6, 8) }
+        clockText = TextView(this).apply { textSize = 22f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD; setShadowLayer(4f, 0f, 2f, Color.BLACK) }
+        compassTopText = TextView(this).apply {
+            text = "  •  🧭 شمال (N)  •  🍃 PM2.5: 12"; textSize = 13f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD
+            setShadowLayer(4f, 0f, 2f, Color.BLACK); layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        topBar.addView(clockText); topBar.addView(compassTopText)
+
+        val leftCardsCol = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.38f)
+        }
+
+        val statusCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = frostedGlass("#D9F1F5F9", "#FFFFFF")
+            setPadding(16, 12, 16, 12)
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 0.66f).apply { setMargins(0, 0, 0, 10) }
+        }
+
+        val cardHeader = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        val statusLbl = TextView(this).apply {
+            text = "🚘 Status"; textSize = 14f; setTextColor(Color.parseColor("#1E293B")); typeface = Typeface.DEFAULT_BOLD
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        tempTopText = TextView(this).apply { text = "25°C / 22°C"; textSize = 13f; setTextColor(Color.parseColor("#0F172A")); typeface = Typeface.DEFAULT_BOLD }
+        cardHeader.addView(statusLbl); cardHeader.addView(tempTopText)
+
+        val spdLbl = TextView(this).apply { text = "Speed"; textSize = 11f; setTextColor(Color.parseColor("#64748B")); gravity = Gravity.CENTER }
+        speedNumText = TextView(this).apply { text = "0"; textSize = 42f; setTextColor(Color.parseColor("#0F172A")); typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER }
+        val kmhTxt = TextView(this).apply { text = "km/h"; textSize = 11f; setTextColor(Color.parseColor("#64748B")); gravity = Gravity.CENTER; setPadding(0, 0, 0, 6) }
+
+        val pillsRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+        pillsRow.addView(miniStatPill("EV", "88%", "#10B981"))
+        val pwrObj = miniStatPill("Power", "0.4 kW", "#0284C7"); powerValText = pwrObj.getChildAt(1) as TextView; pillsRow.addView(pwrObj)
+        pillsRow.addView(miniStatPill("Range", "450 km", "#0F172A"))
+        val trpObj = miniStatPill("Trip", "0.0 km", "#0F172A"); tripValText = trpObj.getChildAt(1) as TextView; pillsRow.addView(trpObj)
+
+        val bottomRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f).apply { setMargins(0, 8, 0, 0) }
+        }
+        val tpmsCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; background = frostedGlass("#99FFFFFF", "#E2E8F0"); setPadding(6, 4, 6, 4)
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.58f).apply { setMargins(0, 0, 8, 0) }
+        }
+        tpmsCard.addView(TextView(this).apply { text = "TPMS"; textSize = 10f; setTextColor(Color.parseColor("#475569")); typeface = Typeface.DEFAULT_BOLD })
+        tpmsCard.addView(TpmsVisualView(this).apply { layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f) })
+
+        val scoreCard = LinearLayout(this).apply {
+cat << 'EOF' > k1.txt
+package com.byd.launcher
+
+import android.Manifest
+import android.app.Activity
+import android.app.AlertDialog
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.*
+import android.graphics.drawable.GradientDrawable
+import android.location.Location
+import android.location.LocationListener
+import android.location.LocationManager
+import android.media.AudioManager
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.provider.MediaStore
+import android.speech.tts.TextToSpeech
+import android.view.*
+import android.webkit.*
+import android.widget.*
+import androidx.webkit.WebViewAssetLoader
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.text.SimpleDateFormat
+import java.util.*
+import kotlin.concurrent.thread
+import kotlin.math.min
+
+class ScoreRingView(context: Context) : View(context) {
+    var score = 99
+    private val bgP = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 10f; color = Color.parseColor("#CBD5E1") }
+    private val fgP = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 10f; strokeCap = Paint.Cap.ROUND; color = Color.parseColor("#10B981") }
+    private val txtP = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#0F172A"); textAlign = Paint.Align.CENTER; typeface = Typeface.DEFAULT_BOLD }
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        val s = min(width, height).toFloat()
+        if (s <= 0) return
+        val r = s * 0.36f; val cx = width / 2f; val cy = height / 2f + 6f
+        val rect = RectF(cx - r, cy - r, cx + r, cy + r)
+        canvas.drawArc(rect, 0f, 360f, false, bgP)
+        canvas.drawArc(rect, -90f, (score / 100f) * 360f, false, fgP)
+        txtP.textSize = s * 0.28f
+        canvas.drawText(score.toString(), cx, cy + txtP.textSize * 0.35f, txtP)
+    }
+}
+
+class TpmsVisualView(context: Context) : View(context) {
+    var pressures = floatArrayOf(2.5f, 2.5f, 2.4f, 2.5f)
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val txtPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Typeface.DEFAULT_BOLD; textAlign = Paint.Align.CENTER; color = Color.parseColor("#1E293B") }
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        val w = width.toFloat(); val h = height.toFloat()
+        if (w <= 0 || h <= 0) return
+        val cx = w / 2f; val cy = h / 2f + 6f
+        val bw = h * 0.22f; val bh = h * 0.38f
+        val body = RectF(cx - bw, cy - bh, cx + bw, cy + bh)
+        paint.style = Paint.Style.FILL; paint.color = Color.parseColor("#93C5FD")
+        canvas.drawRoundRect(body, 14f, 14f, paint)
+        paint.style = Paint.Style.STROKE; paint.strokeWidth = 2f; paint.color = Color.parseColor("#2563EB")
+        canvas.drawRoundRect(body, 14f, 14f, paint)
+        val pts = listOf(Triple(cx - bw * 1.15f, cy - bh * 0.55f, 0), Triple(cx + bw * 1.15f, cy - bh * 0.55f, 1), Triple(cx - bw * 1.15f, cy + bh * 0.55f, 2), Triple(cx + bw * 1.15f, cy + bh * 0.55f, 3))
+        txtPaint.textSize = (h * 0.14f).coerceIn(16f, 24f)
+        for ((wx, wy, i) in pts) {
+            paint.style = Paint.Style.FILL; paint.color = Color.parseColor("#10B981")
+            canvas.drawRoundRect(RectF(wx - 5f, wy - 12f, wx + 5f, wy + 12f), 4f, 4f, paint)
+            val tx = if (i % 2 == 0) wx - bw * 1.1f else wx + bw * 1.1f
+            canvas.drawText(String.format(Locale.ENGLISH, "%.1f", pressures[i]), tx, wy + txtPaint.textSize * 0.35f, txtPaint)
+        }
+    }
+}

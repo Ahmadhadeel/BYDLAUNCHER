@@ -3,130 +3,114 @@
 <head>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
 <style>
-  body { margin:0; overflow:hidden; background:#050508; }
+  body {
+    margin:0; overflow:hidden;
+    background: url('scenic_bg.jpg') center/cover no-repeat, linear-gradient(135deg, #0f172a, #1e293b);
+  }
   canvas { display:block; width:100vw; height:100vh; }
-  #msg { position:absolute; top:12px; width:100%; text-align:center; color:#EF4444; font-family:sans-serif; font-size:13px; font-weight:bold; pointer-events:none; }
 </style>
 <script src="three.min.js"></script>
 <script src="OrbitControls.js"></script>
 <script src="GLTFLoader.js"></script>
 </head>
 <body>
-<div id="msg">جاري تجهيز استوديو الـ 3D...</div>
 <script>
-const msgEl = document.getElementById('msg');
-try {
-  const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(38, window.innerWidth/window.innerHeight, 0.1, 100);
-  camera.position.set(3.6, 1.45, 4.1);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(36, window.innerWidth/window.innerHeight, 0.1, 100);
+// وضع الكاميرا بحيث تظهر السيارة في النصف الأيمن من الشاشة بجانب البطاقات الزجاجية اليسرى
+camera.position.set(4.2, 1.35, 4.6);
 
-  const renderer = new THREE.WebGLRenderer({ antialias: true });
-  renderer.setSize(window.innerWidth, window.innerHeight);
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.4;
-  document.body.appendChild(renderer.domElement);
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.45;
+document.body.appendChild(renderer.domElement);
 
-  const controls = new THREE.OrbitControls(camera, renderer.domElement);
-  controls.enableDamping = true;
-  controls.maxPolarAngle = Math.PI / 2 - 0.04;
-  controls.autoRotate = true;
-  controls.autoRotateSpeed = 0.8;
+const controls = new THREE.OrbitControls(camera, renderer.domElement);
+controls.target.set(-0.95, 0.55, 0);
+controls.enableDamping = true;
+controls.maxPolarAngle = Math.PI / 2 - 0.03;
+controls.minDistance = 2.6;
+controls.maxDistance = 8.0;
 
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x1e293b, 1.5));
-  const keyLight = new THREE.DirectionalLight(0xffffff, 2.2);
-  keyLight.position.set(5, 8, 6);
-  scene.add(keyLight);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x334155, 1.7));
+const sun = new THREE.DirectionalLight(0xffffff, 2.4);
+sun.position.set(6, 10, 6);
+scene.add(sun);
 
-  let carModel = null, lightMaterials = [], glassMaterials = [], carSpeed = 0;
+// ظل ناعم تحت السيارة على الأرض
+const shadowGeo = new THREE.PlaneGeometry(4.4, 2.4);
+const shadowMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.45 });
+const shadowPlane = new THREE.Mesh(shadowGeo, shadowMat);
+shadowPlane.rotation.x = -Math.PI / 2;
+scene.add(shadowPlane);
 
-  const loader = new THREE.GLTFLoader();
-  loader.load('models/car.glb', (gltf) => {
-    msgEl.style.display = 'none';
-    carModel = gltf.scene;
-    const box = new THREE.Box3().setFromObject(carModel);
-    const center = box.getCenter(new THREE.Vector3());
-    const size = box.getSize(new THREE.Vector3());
-    const scale = 4.1 / Math.max(size.x, size.y, size.z);
-    carModel.scale.setScalar(scale);
-    carModel.position.set(-center.x * scale, -box.min.y * scale, -center.z * scale);
+let carModel = null, lightMaterials = [], glassMaterials = [], carSpeed = 0;
 
-    carModel.traverse((child) => {
-      if (child.isMesh && child.material) {
-        const mName = (child.material.name || "").toLowerCase();
-        if (mName.includes("emiss") || mName.includes("tail_light") || mName.includes("hl_map")) lightMaterials.push(child.material);
-        if (mName.includes("glass1") || mName.includes("black_glass")) glassMaterials.push(child.material);
-      }
-    });
-    scene.add(carModel);
-  }, (xhr) => {
-    if (xhr.total > 0) msgEl.innerText = "تحميل BYD Seal U 3D: " + Math.round((xhr.loaded / xhr.total) * 100) + "%";
-  }, (err) => {
-    msgEl.innerText = "خطأ في تحميل المجسم: " + err;
-  });
+const loader = new THREE.GLTFLoader();
+loader.load('models/car.glb', (gltf) => {
+  carModel = gltf.scene;
+  const box = new THREE.Box3().setFromObject(carModel);
+  const center = box.getCenter(new THREE.Vector3());
+  const size = box.getSize(new THREE.Vector3());
+  const scale = 3.8 / Math.max(size.x, size.y, size.z);
+  carModel.scale.setScalar(scale);
+  carModel.position.set(-center.x * scale, -box.min.y * scale, -center.z * scale);
+  carModel.rotation.y = -0.45;
 
-  window.setCarState = function(winOpen, doorsOpen, lightsOn, speed) {
-    carSpeed = speed;
-    controls.autoRotate = (speed === 0);
-    glassMaterials.forEach(m => { m.transparent = true; m.opacity = winOpen ? 0.08 : 0.45; m.needsUpdate = true; });
-    lightMaterials.forEach(m => { if (m.emissive) { m.emissive.setHex(lightsOn ? 0xffffff : 0x220000); m.emissiveIntensity = lightsOn ? 2.5 : 0.4; } });
-  };
-
-  
-  const raycaster = new THREE.Raycaster();
-  const pointer = new THREE.Vector2();
-  let downPos = { x: 0, y: 0 };
-
-  renderer.domElement.addEventListener('pointerdown', (e) => {
-    downPos = { x: e.clientX, y: e.clientY };
-  });
-
-  renderer.domElement.addEventListener('pointerup', (e) => {
-    const dist = Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y);
-    if (dist < 10 && carModel && window.AndroidBridge) {
-      pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
-      pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
-      raycaster.setFromCamera(pointer, camera);
-      const hits = raycaster.intersectObject(carModel, true);
-      if (hits.length > 0) {
-        const pt = hits[0].point;
-        const box = new THREE.Box3().setFromObject(carModel);
-        const relX = (pt.x - box.min.x) / (box.max.x - box.min.x);
-        const relY = (pt.y - box.min.y) / (box.max.y - box.min.y);
-        const relZ = (pt.z - box.min.z) / (box.max.z - box.min.z);
-
-        if (relY > 0.68) {
-          window.AndroidBridge.onPartTouched("ROOF");
-        } else if (relZ < 0.25 && relY > 0.30) {
-          window.AndroidBridge.onPartTouched("TRUNK");
-        } else if (relY >= 0.42 && relY <= 0.68 && relZ >= 0.25 && relZ <= 0.72) {
-          const isFront = relZ > 0.48;
-          const isRight = relX > 0.5;
-          const winId = (isFront ? "FRONT_" : "REAR_") + (isRight ? "RIGHT" : "LEFT");
-          window.AndroidBridge.onPartTouched(winId);
-        }
-      }
+  carModel.traverse((child) => {
+    if (child.isMesh && child.material) {
+      const mName = (child.material.name || "").toLowerCase();
+      if (mName.includes("emiss") || mName.includes("tail_light") || mName.includes("hl_map")) lightMaterials.push(child.material);
+      if (mName.includes("glass1") || mName.includes("black_glass")) glassMaterials.push(child.material);
     }
   });
+  scene.add(carModel);
+});
 
-  window.setSunroofState = function(openLevel) {
-    glassMaterials.forEach(m => {
-      m.transparent = true;
-      m.opacity = openLevel === 2 ? 0.05 : (openLevel === 1 ? 0.22 : 0.65);
-      m.needsUpdate = true;
-    });
-  };
-
-  function animate() {
-    requestAnimationFrame(animate);
-    if (carSpeed > 0 && carModel) carModel.position.y = Math.sin(Date.now() * 0.02) * 0.008;
-    controls.update();
-    renderer.render(scene, camera);
+const raycaster = new THREE.Raycaster();
+const pointer = new THREE.Vector2();
+let downPos = { x: 0, y: 0 };
+renderer.domElement.addEventListener('pointerdown', (e) => { downPos = { x: e.clientX, y: e.clientY }; });
+renderer.domElement.addEventListener('pointerup', (e) => {
+  if (Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) < 10 && carModel && window.AndroidBridge) {
+    pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+    pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
+    raycaster.setFromCamera(pointer, camera);
+    const hits = raycaster.intersectObject(carModel, true);
+    if (hits.length > 0) {
+      const pt = hits[0].point;
+      const box = new THREE.Box3().setFromObject(carModel);
+      const relX = (pt.x - box.min.x) / (box.max.x - box.min.x);
+      const relY = (pt.y - box.min.y) / (box.max.y - box.min.y);
+      const relZ = (pt.z - box.min.z) / (box.max.z - box.min.z);
+      if (relY > 0.68) window.AndroidBridge.onPartTouched("ROOF");
+      else if (relZ < 0.25 && relY > 0.30) window.AndroidBridge.onPartTouched("TRUNK");
+      else if (relY >= 0.42 && relY <= 0.68) {
+        const winId = (relZ > 0.48 ? "FRONT_" : "REAR_") + (relX > 0.5 ? "RIGHT" : "LEFT");
+        window.AndroidBridge.onPartTouched(winId);
+      }
+    }
   }
-  animate();
-} catch (e) {
-  msgEl.innerText = "خطأ محرك 3D: " + e.message;
+});
+
+window.setSunroofState = function(lvl) {
+  glassMaterials.forEach(m => { m.transparent = true; m.opacity = lvl === 2 ? 0.05 : (lvl === 1 ? 0.22 : 0.65); m.needsUpdate = true; });
+};
+window.setCarState = function(winOpen, doorsOpen, lightsOn, speed) {
+  carSpeed = speed;
+  glassMaterials.forEach(m => { m.transparent = true; m.opacity = winOpen ? 0.08 : 0.45; m.needsUpdate = true; });
+  lightMaterials.forEach(m => { if (m.emissive) { m.emissive.setHex(lightsOn ? 0xffffff : 0x220000); m.emissiveIntensity = lightsOn ? 2.5 : 0.4; } });
+};
+
+function animate() {
+  requestAnimationFrame(animate);
+  if (carSpeed > 0 && carModel) carModel.position.y = Math.sin(Date.now() * 0.02) * 0.008;
+  controls.update();
+  renderer.render(scene, camera);
 }
+animate();
 </script>
 </body>
 </html>

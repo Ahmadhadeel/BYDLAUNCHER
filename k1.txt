@@ -1,0 +1,75 @@
+package com.byd.launcher
+
+import android.Manifest
+import android.app.Activity
+import android.app.AlertDialog
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.*
+import android.graphics.drawable.GradientDrawable
+import android.location.Location
+import android.location.LocationListener
+import android.location.LocationManager
+import android.media.AudioManager
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.provider.MediaStore
+import android.speech.tts.TextToSpeech
+import android.view.*
+import android.webkit.*
+import android.widget.*
+import androidx.webkit.WebViewAssetLoader
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.text.SimpleDateFormat
+import java.util.*
+import kotlin.concurrent.thread
+import kotlin.math.min
+
+class ScoreRingView(context: Context) : View(context) {
+    var score = 99
+    private val bgP = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 10f; color = Color.parseColor("#CBD5E1") }
+    private val fgP = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 10f; strokeCap = Paint.Cap.ROUND; color = Color.parseColor("#10B981") }
+    private val txtP = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#0F172A"); textAlign = Paint.Align.CENTER; typeface = Typeface.DEFAULT_BOLD }
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        val s = min(width, height).toFloat()
+        if (s <= 0) return
+        val r = s * 0.36f; val cx = width / 2f; val cy = height / 2f + 6f
+        val rect = RectF(cx - r, cy - r, cx + r, cy + r)
+        canvas.drawArc(rect, 0f, 360f, false, bgP)
+        canvas.drawArc(rect, -90f, (score / 100f) * 360f, false, fgP)
+        txtP.textSize = s * 0.28f
+        canvas.drawText(score.toString(), cx, cy + txtP.textSize * 0.35f, txtP)
+    }
+}
+
+class TpmsVisualView(context: Context) : View(context) {
+    var pressures = floatArrayOf(2.5f, 2.5f, 2.4f, 2.5f)
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val txtPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Typeface.DEFAULT_BOLD; textAlign = Paint.Align.CENTER; color = Color.parseColor("#1E293B") }
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        val w = width.toFloat(); val h = height.toFloat()
+        if (w <= 0 || h <= 0) return
+        val cx = w / 2f; val cy = h / 2f + 6f
+        val bw = h * 0.22f; val bh = h * 0.38f
+        val body = RectF(cx - bw, cy - bh, cx + bw, cy + bh)
+        paint.style = Paint.Style.FILL; paint.color = Color.parseColor("#93C5FD")
+        canvas.drawRoundRect(body, 14f, 14f, paint)
+        paint.style = Paint.Style.STROKE; paint.strokeWidth = 2f; paint.color = Color.parseColor("#2563EB")
+        canvas.drawRoundRect(body, 14f, 14f, paint)
+        val pts = listOf(Triple(cx - bw * 1.15f, cy - bh * 0.55f, 0), Triple(cx + bw * 1.15f, cy - bh * 0.55f, 1), Triple(cx - bw * 1.15f, cy + bh * 0.55f, 2), Triple(cx + bw * 1.15f, cy + bh * 0.55f, 3))
+        txtPaint.textSize = (h * 0.14f).coerceIn(16f, 24f)
+        for ((wx, wy, i) in pts) {
+            paint.style = Paint.Style.FILL; paint.color = Color.parseColor("#10B981")
+            canvas.drawRoundRect(RectF(wx - 5f, wy - 12f, wx + 5f, wy + 12f), 4f, 4f, paint)
+            val tx = if (i % 2 == 0) wx - bw * 1.1f else wx + bw * 1.1f
+            canvas.drawText(String.format(Locale.ENGLISH, "%.1f", pressures[i]), tx, wy + txtPaint.textSize * 0.35f, txtPaint)
+        }
+    }
+}

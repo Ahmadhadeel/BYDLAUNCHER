@@ -1,0 +1,64 @@
+        val mediaHvacCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
+            background = frostedGlass("#D9F1F5F9", "#FFFFFF")
+            setPadding(14, 10, 14, 10)
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 0.34f)
+        }
+        val mediaRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        val playIcon = TextView(this).apply {
+            text = "▶"; textSize = 20f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
+            background = GradientDrawable().apply { cornerRadius = 16f; setColor(Color.parseColor("#0284C7")) }
+            layoutParams = LinearLayout.LayoutParams(64, 64)
+            setOnClickListener { sendMediaKey(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) }
+        }
+        val songInfo = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; setPadding(12, 0, 8, 0)
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        songInfo.addView(TextView(this).apply { text = "BYD Media & Climate"; textSize = 13f; setTextColor(Color.parseColor("#0F172A")); typeface = Typeface.DEFAULT_BOLD })
+        songInfo.addView(TextView(this).apply { text = "اضغط للتحكم بالموسيقى والتكييف"; textSize = 11f; setTextColor(Color.parseColor("#64748B") })
+        val prevBtn = TextView(this).apply { text = "⏮"; textSize = 18f; setPadding(10, 4, 10, 4); setOnClickListener { sendMediaKey(KeyEvent.KEYCODE_MEDIA_PREVIOUS) } }
+        val nextBtn = TextView(this).apply { text = "⏭"; textSize = 18f; setPadding(10, 4, 10, 4); setOnClickListener { sendMediaKey(KeyEvent.KEYCODE_MEDIA_NEXT) } }
+        mediaRow.addView(playIcon); mediaRow.addView(songInfo); mediaRow.addView(prevBtn); mediaRow.addView(nextBtn)
+
+        val quickClimateRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(0, 8, 0, 0) }
+        }
+        quickClimateRow.addView(glassActionBtn("❄️ تكييف") { showClimateDialog() })
+        quickClimateRow.addView(glassActionBtn("💡 إضاءة") { lightsOn = !lightsOn; sync3D(); triggerAction(if (lightsOn) "تشغيل المصابيح" else "إطفاء المصابيح") })
+        quickClimateRow.addView(glassActionBtn("🔒 قفل") { doorsOpen = !doorsOpen; sync3D(); triggerAction(if (doorsOpen) "فتح الأبواب" else "قفل الأبواب") })
+
+        mediaHvacCard.addView(mediaRow); mediaHvacCard.addView(quickClimateRow)
+        leftCardsCol.addView(statusCard); leftCardsCol.addView(mediaHvacCard)
+
+        val midRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
+        }
+        midRow.addView(leftCardsCol)
+        midRow.addView(View(this).apply { layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.62f) })
+
+        val bottomDockRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 76).apply { setMargins(0, 8, 0, 0) }
+        }
+        val dockPill = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER
+            background = frostedGlass("#CCF1F5F9", "#FFFFFF"); setPadding(14, 6, 14, 6)
+        }
+        setupDock(dockPill)
+        bottomDockRow.addView(dockPill)
+        bottomDockRow.addView(View(this).apply { layoutParams = LinearLayout.LayoutParams(0, 1, 1f) })
+        val vehicleBtn = TextView(this).apply {
+            text = "🚘 Vehicle"; textSize = 13f; setTextColor(Color.parseColor("#0F172A")); typeface = Typeface.DEFAULT_BOLD
+            background = frostedGlass("#E6FFFFFF", "#FFFFFF"); setPadding(18, 12, 18, 12)
+            setOnClickListener { showClimateDialog() }
+        }
+        bottomDockRow.addView(vehicleBtn)
+
+        uiOverlay.addView(topBar); uiOverlay.addView(midRow); uiOverlay.addView(bottomDockRow)
+        root.addView(uiOverlay)
+        setContentView(root)
+        startClock(); setupGPS(); startCloudSync()
+    }

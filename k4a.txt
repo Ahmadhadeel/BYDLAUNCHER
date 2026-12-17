@@ -1,0 +1,55 @@
+    private fun frostedGlass(fillHex: String, strokeHex: String) = GradientDrawable().apply {
+        shape = GradientDrawable.RECTANGLE; cornerRadius = 24f; setColor(Color.parseColor(fillHex)); setStroke(2, Color.parseColor(strokeHex))
+    }
+
+    private fun miniStatPill(title: String, value: String, valColor: String) = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
+        background = frostedGlass("#B3FFFFFF", "#E2E8F0"); setPadding(4, 6, 4, 6)
+        layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { setMargins(3, 0, 3, 0) }
+        addView(TextView(this@MainActivity).apply { text = title; textSize = 10f; setTextColor(Color.parseColor("#64748B")) })
+        addView(TextView(this@MainActivity).apply { text = value; textSize = 12f; setTextColor(Color.parseColor(valColor)); typeface = Typeface.DEFAULT_BOLD })
+    }
+
+    private fun glassActionBtn(lbl: String, onClick: () -> Unit) = TextView(this).apply {
+        text = lbl; textSize = 11f; setTextColor(Color.parseColor("#0F172A")); typeface = Typeface.DEFAULT_BOLD
+        gravity = Gravity.CENTER; background = frostedGlass("#CCFFFFFF", "#CBD5E1"); setPadding(8, 8, 8, 8)
+        layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { setMargins(3, 0, 3, 0) }
+        setOnClickListener { onClick() }
+    }
+
+    private fun showClimateDialog() {
+        val opts = arrayOf(
+            "❄️ خفض الحرارة (${cabinTemp - 1}°C)", "🔥 رفع الحرارة (${cabinTemp + 1}°C)",
+            "♨️ إزالة ضباب الزجاج الأمامي", "🪞 تدفئة الزجاج الخلفي والمرايا",
+            "💺 تبريد / تدفئة مقعد السائق", "💺 تبريد / تدفئة مقعد الراكب", "🎡 تدفئة المقود (الستيرنج)"
+        )
+        AlertDialog.Builder(this).setTitle("التحكم الذكي بالتكييف والمقاعد").setItems(opts) { _, w ->
+            if (w == 0) cabinTemp = (cabinTemp - 1).coerceAtLeast(16)
+            if (w == 1) cabinTemp = (cabinTemp + 1).coerceAtMost(30)
+            tempTopText.text = "$outsideTemp / ${cabinTemp}°C"
+            triggerAction(opts[w])
+        }.show()
+    }
+
+    private fun showPartControlMenu(part: String) {
+        when (part) {
+            "ROOF" -> {
+                val opts = arrayOf("☀️ فتح الستارة البانورامية", "🌑 إغلاق الستارة البانورامية", "🪟 فتح فتحة السقف بالكامل", "🔒 إغلاق فتحة السقف", "💨 تهوية فتحة السقف")
+                AlertDialog.Builder(this).setTitle("السقف البانورامي والستارة").setItems(opts) { _, w ->
+                    val lvl = when (w) { 2 -> 2; 0, 4 -> 1; else -> 0 }
+                    carWeb.evaluateJavascript("setSunroofState($lvl);", null); triggerAction(opts[w])
+                }.show()
+            }
+            "TRUNK" -> {
+                val opts = arrayOf("📦 فتح الصندوق الخلفي بالكامل", "🔒 إغلاق الصندوق الخلفي", "📐 فتح جزئي (50%)")
+                AlertDialog.Builder(this).setTitle("الصندوق الخلفي الكهربائي").setItems(opts) { _, w -> triggerAction(opts[w]) }.show()
+            }
+            else -> {
+                val winName = when (part) { "FRONT_LEFT" -> "النافذة الأمامية اليسرى"; "FRONT_RIGHT" -> "النافذة الأمامية اليمنى"; "REAR_LEFT" -> "النافذة الخلفية اليسرى"; else -> "النافذة الخلفية اليمنى" }
+                val opts = arrayOf("🪟 فتح $winName", "🔒 إغلاق $winName", "💨 تهوية $winName", "🔓 فتح جميع النوافذ", "🛡️ إغلاق جميع النوافذ")
+                AlertDialog.Builder(this).setTitle(winName).setItems(opts) { _, w ->
+                    carWeb.evaluateJavascript("setSunroofState(${if (w == 0 || w == 2 || w == 3) 1 else 0});", null); triggerAction(opts[w])
+                }.show()
+            }
+        }
+    }
