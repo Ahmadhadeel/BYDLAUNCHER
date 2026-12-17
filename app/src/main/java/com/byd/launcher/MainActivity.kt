@@ -167,7 +167,7 @@ class MainActivity : Activity(), LocationListener, SensorEventListener {
     private var winOpen = false; private var doorsOpen = false; private var lightsOn = false
     private var acOn = true; private var autoOn = true; private var frontDefrost = false; private var rearMirrorHeat = false
     private var steeringHeat = false; private var drvSeat = 0; private var pasSeat = 0; private var fanSpeed = 3
-    private var lastExecutedCmd = ""; private var weatherFetched = false; private var downX = 0f; private var speedLimit = 100; private var washMode = false; private var campMode = false; private var lastSpeedWarnTime = 0L; private var isCharging = false; private var radarActive = false; private var themeIdx = 0; private var blinkerState = 0; private var driveMode = 1; private val driveBtns = mutableListOf<TextView>(); private var maxTripSpeed = 0; private var driveStartTime = System.currentTimeMillis(); private var breakWarned = false; private var autoVolBoosted = false; private var savedParkLat = 0.0; private var savedParkLng = 0.0; private lateinit var energyGraph: EnergySparklineView; private lateinit var gMeter: GForceMeterView; private lateinit var savingsText: TextView; private var tiltDeg = 0; private lateinit var tiltText: TextView; private lateinit var screensaverBox: FrameLayout; private lateinit var bigSaverClock: TextView
+    private var lastExecutedCmd = ""; private var weatherFetched = false; private var downX = 0f; private var speedLimit = 100; private var washMode = false; private var campMode = false; private var lastSpeedWarnTime = 0L; private var isCharging = false; private var radarActive = false; private var themeIdx = 0; private var blinkerState = 0; private var driveMode = 1; private val driveBtns = mutableListOf<TextView>(); private var maxTripSpeed = 0; private var driveStartTime = System.currentTimeMillis(); private var breakWarned = false; private var autoVolBoosted = false; private var savedParkLat = 0.0; private var savedParkLng = 0.0; private var prevSpeed = 0; private var childLockOn = false; private lateinit var energyGraph: EnergySparklineView; private lateinit var gMeter: GForceMeterView; private lateinit var savingsText: TextView; private var tiltDeg = 0; private lateinit var tiltText: TextView; private lateinit var screensaverBox: FrameLayout; private lateinit var bigSaverClock: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -196,7 +196,7 @@ class MainActivity : Activity(), LocationListener, SensorEventListener {
         }
 
         val topBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(8, 0, 8, 8) }
-        clockText = TextView(this).apply { textSize = 22f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD; setShadowLayer(4f, 0f, 2f, Color.BLACK) }
+        clockText = TextView(this).apply { textSize = 22f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD; setShadowLayer(4f, 0f, 2f, Color.BLACK); setOnClickListener { showCrystalQuickPad() } }
         topStatusText = TextView(this).apply {
             text = "   188 km  •  88% ⚡  •  P R N D   |   🌍 29°  🚘 24°  •  🍃 PM2.5: 12  •  🧭 شمال"
             textSize = 11.5f; maxLines = 1; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD; setShadowLayer(4f, 0f, 2f, Color.BLACK)
@@ -269,7 +269,13 @@ class MainActivity : Activity(), LocationListener, SensorEventListener {
                 triggerAction("تنبيه السرعة مضبوط على $speedLimit كيلومتر في الساعة")
             }
         }
-        topBar.addView(clockText); topBar.addView(topStatusText); topBar.addView(washBtn); topBar.addView(campBtn); topBar.addView(limitBtn); topBar.addView(themeBtn); topBar.addView(parkBtn); topBar.addView(camBtn); topBar.addView(adasBtn); topBar.addView(navBtn); topBar.addView(speedBadge)
+        val vipBtn = TextView(this).apply {
+            text = "👑 VIP"; textSize = 12f; setTextColor(Color.parseColor("#FDE047")); typeface = Typeface.DEFAULT_BOLD
+            background = roundBg("#CC451A03", "#F59E0B", 14f); setPadding(12, 6, 12, 6)
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(0, 0, 6, 0) }
+            setOnClickListener { showExecutiveMoods() }
+        }
+        topBar.addView(clockText); topBar.addView(topStatusText); topBar.addView(vipBtn); topBar.addView(washBtn); topBar.addView(campBtn); topBar.addView(limitBtn); topBar.addView(themeBtn); topBar.addView(parkBtn); topBar.addView(camBtn); topBar.addView(adasBtn); topBar.addView(navBtn); topBar.addView(speedBadge)
 
         val contentRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f) }
         val leftGlassCard = LinearLayout(this).apply {
@@ -334,6 +340,21 @@ class MainActivity : Activity(), LocationListener, SensorEventListener {
             text = "🕰️ عرض"; textSize = 11f; setTextColor(Color.parseColor("#38BDF8")); typeface = Typeface.DEFAULT_BOLD; setPadding(10, 4, 10, 4)
             setOnClickListener { enterScreensaver() }
         })
+        val paletteBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER
+            background = roundBg("#800F172A", "#33FFFFFF", 18f); setPadding(8, 6, 8, 6)
+            layoutParams = RelativeLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                addRule(RelativeLayout.ALIGN_PARENT_BOTTOM); addRule(RelativeLayout.ALIGN_PARENT_LEFT); setMargins(8, 0, 0, 6)
+            }
+        }
+        listOf("#F59E0B" to "0xf59e0b", "#38BDF8" to "0x38bdf8", "#10B981" to "0x10b981", "#A855F7" to "0xa855f7", "#EF4444" to "0xef4444").forEach { (hexStr, jsHex) ->
+            paletteBar.addView(View(this).apply {
+                background = roundBg(hexStr, "#FFFFFF", 14f)
+                layoutParams = LinearLayout.LayoutParams(26, 26).apply { setMargins(5, 0, 5, 0) }
+                setOnClickListener { carWeb.evaluateJavascript("setCustomAmbient($jsHex);", null) }
+            })
+        }
+        rightArea.addView(paletteBar)
         rightArea.addView(camAnglesBar)
         val quickDock = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER
@@ -821,6 +842,42 @@ class MainActivity : Activity(), LocationListener, SensorEventListener {
         }
     }
 
+
+    private fun showExecutiveMoods() {
+        val scenes = arrayOf(
+            "💎 وضع كبار الشخصيات (VIP Lounge - إضاءة ذهبية)",
+            "🌌 وضع السهرة الليلية (Midnight Galaxy - بنفسجي ملكي)",
+            "🔥 وضع الحلبة الرياضي (Track Sport - أحمر ناري)"
+        )
+        AlertDialog.Builder(this).setTitle("👑 الأوضاع الفاخرة الجاهزة").setItems(scenes) { _, w ->
+            when (w) {
+                0 -> { cabinTemp = 22; carWeb.evaluateJavascript("setCustomAmbient(0xf59e0b); setSunroofState(1); setDayNightMode(false);", null) }
+                1 -> { doorsOpen = false; carWeb.evaluateJavascript("setCustomAmbient(0xa855f7); setDayNightMode(true);", null) }
+                2 -> { driveMode = 2; carWeb.evaluateJavascript("setCustomAmbient(0xef4444); setDayNightMode(false);", null) }
+            }
+            triggerAction("تم تفعيل ${scenes[w]}")
+        }.show()
+    }
+
+    private fun showCrystalQuickPad() {
+        val items = arrayOf(
+            if (childLockOn) "👶 إيقاف قفل حماية الأطفال" else "👶 تفعيل قفل حماية الأطفال (Child Lock)",
+            "👁️ تفعيل وضع الحراسة والكاميرا الصامتة (Sentry)",
+            "📲 مشاركة موقع السيارة المباشر عبر واتساب"
+        )
+        AlertDialog.Builder(this).setTitle("🔮 لوحة الوصول السريع الكريستالية").setItems(items) { _, w ->
+            when (w) {
+                0 -> { childLockOn = !childLockOn; triggerAction(if (childLockOn) "تم تفعيل قفل الأطفال للأبواب والنوافذ الخلفية" else "تم إيقاف قفل الأطفال") }
+                1 -> { window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); triggerAction("تم تفعيل وضع الحراسة المتقدم") }
+                2 -> {
+                    val mapLink = "https://google.com"
+                    val share = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, "📍 موقع سيارتي 2024 BYD Seal U الحالي:\n$mapLink") }
+                    try { startActivity(Intent.createChooser(share, "مشاركة موقع السيارة")) } catch (e: Exception) {}
+                }
+            }
+        }.show()
+    }
+
     private fun sync3D() { carWeb.evaluateJavascript("setCarState($winOpen, $doorsOpen, $lightsOn, $currentSpeed);", null) }
     private fun triggerAction(msg: String) { tts?.speak(msg, TextToSpeech.QUEUE_FLUSH, null, null); sendBroadcast(Intent("com.byd.action.CONTROL").putExtra("cmd", msg)) }
     private fun startClock() { val tf = SimpleDateFormat("HH:mm", Locale.ENGLISH); handler.post(object : Runnable { override fun run() { val nowStr = tf.format(Date()); clockText.text = nowStr; if (::bigSaverClock.isInitialized) bigSaverClock.text = nowStr;
@@ -871,6 +928,9 @@ class MainActivity : Activity(), LocationListener, SensorEventListener {
             if (::savingsText.isInitialized) savingsText.text = String.format(Locale.ENGLISH, "🔋 Blade: 99%% (28°C) • 💰 توفير: %.2f JOD", savedJod)
         }
         lastLoc = loc
+        val isDecel = (prevSpeed - currentSpeed) >= 3
+        carWeb.evaluateJavascript("setRegenHalo($isDecel);", null)
+        prevSpeed = currentSpeed
         if (currentSpeed > speedLimit) {
             speedBadge.background = roundBg("#EF4444", "#FFFFFF", 16f)
             if (System.currentTimeMillis() - lastSpeedWarnTime > 12000L) {

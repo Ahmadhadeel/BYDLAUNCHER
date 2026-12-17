@@ -96,6 +96,16 @@ chargeRing.position.y = -0.38;
 scene.add(chargeRing);
 let isCharging = false;
 
+let isRegenActive = false;
+window.setCustomAmbient = function(hexInt) {
+  cabinLight.color.setHex(hexInt);
+  cabinLight.intensity = 2.8;
+};
+window.setRegenHalo = function(active) {
+  isRegenActive = active;
+};
+
+
 const carpetGeo = new THREE.PlaneGeometry(2.2, 0.75);
 const carpetMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.0, side: THREE.DoubleSide });
 const leftCarpet = new THREE.Mesh(carpetGeo, carpetMat);
@@ -251,7 +261,8 @@ function animate() {
     const spinDelta = carSpeed * 0.0045;
     wheelObjects.forEach(w => { w.rotation.x += spinDelta; });
   }
-  if (isCharging) {
+  if (isCharging || isRegenActive) {
+    chargeRing.material.color.setHex(isRegenActive ? 0x38bdf8 : 0x10b981);
     const p = 0.45 + Math.sin(Date.now() * 0.006) * 0.4;
     chargeRing.material.opacity = p;
     const sc = 1.0 + Math.sin(Date.now() * 0.004) * 0.06;
