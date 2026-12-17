@@ -101,6 +101,54 @@ class TopCarTpmsView(context: Context) : View(context) {
     }
 }
 
+
+class EnergySparklineView(context: Context) : View(context) {
+    private val history = ArrayDeque<Float>().apply { repeat(28) { add(0.4f) } }
+    private val lineP = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 4f; color = Color.parseColor("#38BDF8"); strokeCap = Paint.Cap.ROUND }
+    private val fillP = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL; color = Color.argb(45, 56, 189, 248) }
+
+    fun pushKw(kw: Float) {
+        if (history.size >= 28) history.removeFirst()
+        history.addLast(kw.coerceIn(0f, 45f))
+        invalidate()
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        val w = width.toFloat(); val h = height.toFloat(); if (w <= 0 || h <= 0) return
+        val path = Path(); val fillPath = Path()
+        val stepX = w / (history.size - 1)
+        history.forEachIndexed { idx, v ->
+            val x = idx * stepX
+            val y = h - ((v / 45f) * (h * 0.82f)) - 4f
+            if (idx == 0) { path.moveTo(x, y); fillPath.moveTo(x, h); fillPath.lineTo(x, y) }
+            else { path.lineTo(x, y); fillPath.lineTo(x, y) }
+        }
+        fillPath.lineTo(w, h); fillPath.close()
+        canvas.drawPath(fillPath, fillP)
+        canvas.drawPath(path, lineP)
+    }
+}
+
+class GForceMeterView(context: Context) : View(context) {
+    var gx = 0f; var gy = 0f
+    private val ringP = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 2f; color = Color.parseColor("#475569") }
+    private val dotP = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL; color = Color.parseColor("#EF4444") }
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        val s = Math.min(width, height).toFloat(); if (s <= 0) return
+        val cx = width / 2f; val cy = height / 2f; val r = s * 0.42f
+        canvas.drawCircle(cx, cy, r, ringP)
+        canvas.drawCircle(cx, cy, r * 0.5f, ringP)
+        canvas.drawLine(cx - r, cy, cx + r, cy, ringP)
+        canvas.drawLine(cx, cy - r, cx, cy + r, ringP)
+        val dx = (gx.coerceIn(-1f, 1f)) * (r * 0.8f)
+        val dy = (gy.coerceIn(-1f, 1f)) * (r * 0.8f)
+        canvas.drawCircle(cx + dx, cy + dy, 7f, dotP)
+    }
+}
+
 class MainActivity : Activity(), LocationListener, SensorEventListener {
     private lateinit var carWeb: WebView
     private lateinit var clockText: TextView
@@ -119,7 +167,7 @@ class MainActivity : Activity(), LocationListener, SensorEventListener {
     private var winOpen = false; private var doorsOpen = false; private var lightsOn = false
     private var acOn = true; private var autoOn = true; private var frontDefrost = false; private var rearMirrorHeat = false
     private var steeringHeat = false; private var drvSeat = 0; private var pasSeat = 0; private var fanSpeed = 3
-    private var lastExecutedCmd = ""; private var weatherFetched = false; private var downX = 0f; private var speedLimit = 100; private var washMode = false; private var campMode = false; private var lastSpeedWarnTime = 0L; private var isCharging = false; private var radarActive = false; private var themeIdx = 0; private var blinkerState = 0; private var driveMode = 1; private val driveBtns = mutableListOf<TextView>(); private var maxTripSpeed = 0; private var tiltDeg = 0; private lateinit var tiltText: TextView; private lateinit var screensaverBox: FrameLayout; private lateinit var bigSaverClock: TextView
+    private var lastExecutedCmd = ""; private var weatherFetched = false; private var downX = 0f; private var speedLimit = 100; private var washMode = false; private var campMode = false; private var lastSpeedWarnTime = 0L; private var isCharging = false; private var radarActive = false; private var themeIdx = 0; private var blinkerState = 0; private var driveMode = 1; private val driveBtns = mutableListOf<TextView>(); private var maxTripSpeed = 0; private lateinit var energyGraph: EnergySparklineView; private lateinit var gMeter: GForceMeterView; private lateinit var savingsText: TextView; private var tiltDeg = 0; private lateinit var tiltText: TextView; private lateinit var screensaverBox: FrameLayout; private lateinit var bigSaverClock: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -432,6 +480,24 @@ class MainActivity : Activity(), LocationListener, SensorEventListener {
         })
         p0.addView(extRow)
 
+        val chartsCard = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            background = roundBg("#660F172A", "#33FFFFFF", 16f); setPadding(8, 6, 8, 6)
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 78).apply { setMargins(0, 6, 0, 0) }
+        }
+        gMeter = GForceMeterView(this).apply { layoutParams = LinearLayout.LayoutParams(64, 64) }
+        val graphCol = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; setPadding(8, 0, 4, 0)
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f)
+        }
+        savingsText = TextView(this).apply {
+            text = "🔋 Blade: 99% (28°C)  •  💰 توفير: 0.00 JOD"; textSize = 10f; setTextColor(Color.parseColor("#10B981")); typeface = Typeface.DEFAULT_BOLD
+        }
+        energyGraph = EnergySparklineView(this).apply { layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f) }
+        graphCol.addView(savingsText); graphCol.addView(energyGraph)
+        chartsCard.addView(gMeter); chartsCard.addView(graphCol)
+        p0.addView(chartsCard)
+
         return p0
     }
 
@@ -686,6 +752,7 @@ class MainActivity : Activity(), LocationListener, SensorEventListener {
         if (event?.sensor?.type == Sensor.TYPE_ACCELEROMETER) {
             val pitch = Math.toDegrees(Math.atan2(event.values[0].toDouble(), event.values[2].toDouble())).toInt()
             val cleanPitch = (pitch - 45).coerceIn(-25, 25)
+            if (::gMeter.isInitialized) { gMeter.gx = (event.values[1] / 9.8f); gMeter.gy = ((event.values[0] - 6.8f) / 9.8f); gMeter.invalidate() }
             if (Math.abs(cleanPitch - tiltDeg) >= 2) {
                 tiltDeg = cleanPitch
                 tiltText.text = "🧭 زاوية الميلان: ${tiltDeg}° (${if (tiltDeg > 2) "صعود" else if (tiltDeg < -2) "نزول" else "مستوٍ"})"
@@ -734,10 +801,14 @@ class MainActivity : Activity(), LocationListener, SensorEventListener {
         currentSpeed = (loc.speed * 3.6).toInt(); lastLat = loc.latitude; lastLng = loc.longitude
         speedBadge.text = "$currentSpeed KM/H"
         bigSpeedText.text = "$currentSpeed"; if (currentSpeed > maxTripSpeed) maxTripSpeed = currentSpeed
-        powerValText.text = String.format(Locale.ENGLISH, "%.1f kW", if (currentSpeed == 0) 0.4 else currentSpeed * 0.28)
+        val liveKw = if (currentSpeed == 0) 0.4f else (currentSpeed * 0.28f)
+        powerValText.text = String.format(Locale.ENGLISH, "%.1f kW", liveKw)
+        if (::energyGraph.isInitialized) energyGraph.pushKw(liveKw)
         if (lastLoc != null && currentSpeed > 2) {
             tripKm += (lastLoc!!.distanceTo(loc) / 1000.0)
             tripValText.text = String.format(Locale.ENGLISH, "%.1f km", tripKm)
+            val savedJod = tripKm * 0.065
+            if (::savingsText.isInitialized) savingsText.text = String.format(Locale.ENGLISH, "🔋 Blade: 99%% (28°C) • 💰 توفير: %.2f JOD", savedJod)
         }
         lastLoc = loc
         if (currentSpeed > speedLimit) {
