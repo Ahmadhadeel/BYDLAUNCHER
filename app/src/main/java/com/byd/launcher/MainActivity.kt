@@ -18,6 +18,9 @@ import android.os.Looper
 import android.os.SystemClock
 import android.provider.MediaStore
 import android.speech.tts.TextToSpeech
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
+import android.speech.RecognitionListener
 import android.view.*
 import android.webkit.*
 import android.widget.*
@@ -112,7 +115,7 @@ class MainActivity : Activity(), LocationListener {
     private var winOpen = false; private var doorsOpen = false; private var lightsOn = false
     private var acOn = true; private var autoOn = true; private var frontDefrost = false; private var rearMirrorHeat = false
     private var steeringHeat = false; private var drvSeat = 0; private var pasSeat = 0; private var fanSpeed = 3
-    private var lastExecutedCmd = ""; private var radarActive = false; private var themeIdx = 0; private var blinkerState = 0; private var driveMode = 1; private val driveBtns = mutableListOf<TextView>(); private var weatherFetched = false; private var downX = 0f
+    private var lastExecutedCmd = ""; private var radarActive = false; private var themeIdx = 0; private var blinkerState = 0; private var driveMode = 1; private var speedLimit = 100; private var washMode = false; private var campMode = false; private var lastSpeedWarnTime = 0L; private val driveBtns = mutableListOf<TextView>(); private var weatherFetched = false; private var downX = 0f
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -191,7 +194,30 @@ class MainActivity : Activity(), LocationListener {
                 triggerAction("تغيير الخلفية إلى ${names[themeIdx]}")
             }
         }
-        topBar.addView(clockText); topBar.addView(topStatusText); topBar.addView(themeBtn); topBar.addView(parkBtn); topBar.addView(camBtn); topBar.addView(adasBtn); topBar.addView(navBtn); topBar.addView(speedBadge)
+        val washBtn = TextView(this).apply {
+            text = "🚿 غسيل"; textSize = 12f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD
+            background = roundBg("#660F172A", "#33FFFFFF", 14f); setPadding(12, 6, 12, 6)
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(0, 0, 6, 0) }
+            setOnClickListener { toggleWashMode(this) }
+        }
+        val campBtn = TextView(this).apply {
+            text = "🏕️ راحة"; textSize = 12f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD
+            background = roundBg("#660F172A", "#33FFFFFF", 14f); setPadding(12, 6, 12, 6)
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(0, 0, 6, 0) }
+            setOnClickListener { toggleCampMode(this) }
+        }
+        val limitBtn = TextView(this).apply {
+            text = "🚨 $speedLimit"; textSize = 12f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD
+            background = roundBg("#CC1E293B", "#F59E0B", 14f); setPadding(12, 6, 12, 6)
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(0, 0, 6, 0) }
+            setOnClickListener {
+                val limits = listOf(60, 80, 100, 120)
+                speedLimit = limits[(limits.indexOf(speedLimit) + 1) % limits.size]
+                text = "🚨 $speedLimit"
+                triggerAction("تنبيه السرعة مضبوط على $speedLimit كيلومتر في الساعة")
+            }
+        }
+        topBar.addView(clockText); topBar.addView(topStatusText); topBar.addView(washBtn); topBar.addView(campBtn); topBar.addView(limitBtn); topBar.addView(themeBtn); topBar.addView(parkBtn); topBar.addView(camBtn); topBar.addView(adasBtn); topBar.addView(navBtn); topBar.addView(speedBadge)
 
         val contentRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f) }
         val leftGlassCard = LinearLayout(this).apply {
@@ -255,6 +281,13 @@ class MainActivity : Activity(), LocationListener {
                 setOnClickListener { pm.getLaunchIntentForPackage(info.activityInfo.packageName)?.let { startActivity(it) } }
             })
         }
+        val micBtn = TextView(this).apply {
+            text = "🎙️"; textSize = 22f; gravity = Gravity.CENTER
+            background = roundBg("#CCEF4444", "#FCA5A5", 20f)
+            layoutParams = LinearLayout.LayoutParams(56, 56).apply { setMargins(10, 0, 4, 0) }
+            setOnClickListener { startVoiceCommand() }
+        }
+        quickDock.addView(micBtn)
         rightArea.addView(quickDock)
         contentRow.addView(rightArea)
 
@@ -481,6 +514,70 @@ class MainActivity : Activity(), LocationListener {
         } catch (e: Exception) {}
     }
 
+
+    private fun toggleWashMode(btn: TextView) {
+        washMode = !washMode
+        btn.background = roundBg(if (washMode) "#CC0284C7" else "#660F172A", if (washMode) "#38BDF8" else "#33FFFFFF", 14f)
+        if (washMode) {
+            winOpen = false; doorsOpen = false; radarActive = false
+            sync3D()
+            carWeb.evaluateJavascript("setSunroofState(0); setParkingRadar(false, 100, 100);", null)
+            triggerAction("تفعيل وضع غسيل السيارة، تم إغلاق النوافذ والسقف وتعطيل الحساسات")
+        } else {
+            triggerAction("إيقاف وضع غسيل السيارة")
+        }
+    }
+
+    private fun toggleCampMode(btn: TextView) {
+        campMode = !campMode
+        btn.background = roundBg(if (campMode) "#CC7C3AED" else "#660F172A", if (campMode) "#C4B5FD" else "#33FFFFFF", 14f)
+        if (campMode) {
+            cabinTemp = 23; winOpen = false; sync3D()
+            carWeb.evaluateJavascript("setDayNightMode(true); setDriveVisualMode(1);", null)
+            triggerAction("تفعيل وضع الاسترخاء والراحة، ضبط الحرارة على 23 درجة")
+        } else {
+            carWeb.evaluateJavascript("setDayNightMode(false);", null)
+            triggerAction("إيقاف وضع الاسترخاء")
+        }
+    }
+
+    private fun startVoiceCommand() {
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 102); return
+        }
+        triggerAction("تفضل، أنا أستمع إليك")
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ar-JO")
+        }
+        try { startActivityForResult(intent, 202) } catch (e: Exception) { triggerAction("المساعد الصوتي غير مدعوم على هذا الجهاز") }
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == 202 && resultCode == RESULT_OK) {
+            val spoken = data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull() ?: return
+            when {
+                spoken.contains("سقف") || spoken.contains("ستارة") -> {
+                    val open = spoken.contains("افتح")
+                    carWeb.evaluateJavascript("setSunroofState(${if (open) 2 else 0});", null)
+                    triggerAction(if (open) "تم فتح السقف البانورامي" else "تم إغلاق السقف البانورامي")
+                }
+                spoken.contains("نافذة") || spoken.contains("شباك") || spoken.contains("نوافذ") -> {
+                    winOpen = spoken.contains("افتح"); sync3D()
+                    triggerAction(if (winOpen) "تم فتح النوافذ" else "تم إغلاق النوافذ")
+                }
+                spoken.contains("أضواء") || spoken.contains("إضاءة") || spoken.contains("ضو") -> {
+                    lightsOn = !spoken.contains("اطف"); sync3D()
+                    triggerAction(if (lightsOn) "تم تشغيل الأضواء" else "تم إطفاء الأضواء")
+                }
+                spoken.contains("خرائط") || spoken.contains("ملاحة") || spoken.contains("وديني") -> launchNavigationDirect()
+                spoken.contains("كاميرا") -> launchBydCamera360()
+                else -> triggerAction("تم استلام أمر: $spoken")
+            }
+        }
+    }
+
     private fun sync3D() { carWeb.evaluateJavascript("setCarState($winOpen, $doorsOpen, $lightsOn, $currentSpeed);", null) }
     private fun triggerAction(msg: String) { tts?.speak(msg, TextToSpeech.QUEUE_FLUSH, null, null); sendBroadcast(Intent("com.byd.action.CONTROL").putExtra("cmd", msg)) }
     private fun startClock() { val tf = SimpleDateFormat("HH:mm", Locale.ENGLISH); handler.post(object : Runnable { override fun run() { clockText.text = tf.format(Date());
@@ -519,7 +616,16 @@ class MainActivity : Activity(), LocationListener {
 
     override fun onLocationChanged(loc: Location) {
         currentSpeed = (loc.speed * 3.6).toInt(); lastLat = loc.latitude; lastLng = loc.longitude
-        speedBadge.text = "$currentSpeed KM/H"; bigSpeedText.text = "$currentSpeed"; powerValText.text = String.format(Locale.ENGLISH, "%.1f kW", if (currentSpeed == 0) 0.4 else currentSpeed * 0.28); sync3D()
+        speedBadge.text = "$currentSpeed KM/H";
+        if (currentSpeed > speedLimit) {
+            speedBadge.background = roundBg("#EF4444", "#FFFFFF", 16f)
+            if (System.currentTimeMillis() - lastSpeedWarnTime > 12000L) {
+                lastSpeedWarnTime = System.currentTimeMillis()
+                triggerAction("تنبيه، لقد تجاوزت السرعة المحددة $speedLimit")
+            }
+        } else {
+            speedBadge.background = roundBg("#CC0F172A", "#38BDF8", 16f)
+        } bigSpeedText.text = "$currentSpeed"; powerValText.text = String.format(Locale.ENGLISH, "%.1f kW", if (currentSpeed == 0) 0.4 else currentSpeed * 0.28); sync3D()
         if (!weatherFetched && lastLat != 0.0) { weatherFetched = true; thread { try { val wUrl = "https://" + "api." + "open-meteo.com" + "/v1/forecast?latitude=$lastLat&longitude=$lastLng&current_weather=true"; val temp = JSONObject(URL(wUrl).readText()).getJSONObject("current_weather").getDouble("temperature").toInt(); handler.post { outsideTemp = "$temp°"; topStatusText.text = "   188 km  •  88% ⚡  •  P R N D   |   🌍 $outsideTemp  🚘 $cabinTemp°  •  🍃 PM2.5: 12  •  🧭 شمال" } } catch (e: Exception) { weatherFetched = false } } }
     }
 
