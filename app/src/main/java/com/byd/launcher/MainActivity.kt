@@ -119,7 +119,7 @@ class MainActivity : Activity(), LocationListener, SensorEventListener {
     private var winOpen = false; private var doorsOpen = false; private var lightsOn = false
     private var acOn = true; private var autoOn = true; private var frontDefrost = false; private var rearMirrorHeat = false
     private var steeringHeat = false; private var drvSeat = 0; private var pasSeat = 0; private var fanSpeed = 3
-    private var maxTripSpeed = 0; private var tiltDeg = 0; private lateinit var tiltText: TextView; private lateinit var screensaverBox: FrameLayout; private lateinit var bigSaverClock: TextView
+    private var weatherFetched = false; private var downX = 0f; private var maxTripSpeed = 0; private var tiltDeg = 0; private lateinit var tiltText: TextView; private lateinit var screensaverBox: FrameLayout; private lateinit var bigSaverClock: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
