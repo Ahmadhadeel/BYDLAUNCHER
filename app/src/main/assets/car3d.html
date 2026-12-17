@@ -13,26 +13,19 @@
 <body>
 <script>
 const scene = new THREE.Scene();
-const w = window.innerWidth, h = window.innerHeight;
-const camera = new THREE.PerspectiveCamera(36, w / h, 0.1, 100);
-
-camera.position.set(3.2, 1.45, 4.8);
-
+const camera = new THREE.PerspectiveCamera(35, window.innerWidth / window.innerHeight, 0.1, 100);
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-renderer.setSize(w, h);
+renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.45;
 document.body.appendChild(renderer.domElement);
 
 const controls = new THREE.OrbitControls(camera, renderer.domElement);
-controls.target.set(1.05, 0.55, 0);
 controls.enableDamping = true;
 controls.enablePan = false;
-controls.minPolarAngle = 0.25;
+controls.minPolarAngle = 0.28;
 controls.maxPolarAngle = Math.PI / 2 - 0.02;
-controls.minDistance = 2.8;
-controls.maxDistance = 7.5;
 
 scene.add(new THREE.HemisphereLight(0xffffff, 0x334155, 1.8));
 const sun = new THREE.DirectionalLight(0xffffff, 2.5);
@@ -41,12 +34,12 @@ scene.add(sun);
 
 const radarGroup = new THREE.Group();
 const frontArc = new THREE.Mesh(
-  new THREE.RingGeometry(2.1, 2.25, 32, 1, -0.5, 1.0),
+  new THREE.RingGeometry(1.75, 1.9, 32, 1, -0.5, 1.0),
   new THREE.MeshBasicMaterial({ color: 0x10b981, side: THREE.DoubleSide, transparent: true, opacity: 0.85 })
 );
 frontArc.rotation.x = -Math.PI / 2; frontArc.rotation.z = Math.PI / 2 - 0.45; frontArc.position.y = 0.02;
 const rearArc = new THREE.Mesh(
-  new THREE.RingGeometry(2.1, 2.25, 32, 1, -0.5, 1.0),
+  new THREE.RingGeometry(1.75, 1.9, 32, 1, -0.5, 1.0),
   new THREE.MeshBasicMaterial({ color: 0xf59e0b, side: THREE.DoubleSide, transparent: true, opacity: 0.85 })
 );
 rearArc.rotation.x = -Math.PI / 2; rearArc.rotation.z = -Math.PI / 2 - 0.45; rearArc.position.y = 0.02;
@@ -56,16 +49,40 @@ scene.add(radarGroup);
 
 let carModel = null, lightMaterials = [], glassMaterials = [], carSpeed = 0;
 
+// دالة ذكية تحسب مركز المساحة اليمنى الفارغة تلقائياً على الهاتف أو شاشة السيارة الكبيرة
+function updateResponsiveFraming() {
+  const w = window.innerWidth, h = window.innerHeight;
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+  renderer.setSize(w, h);
+
+  // مسافة الكاميرا تتكيف مع نسبة عرض الشاشة بحيث تبقى السيارة كاملة داخل حدود النصف الأيمن
+  const dist = Math.max(4.6, 7.6 / Math.min(camera.aspect, 2.2));
+  controls.minDistance = dist * 0.75;
+  controls.maxDistance = dist * 1.45;
+
+  // إزاحة بصرية محسوبة بالبكسل (18.5% من عرض الشاشة) تضع محور الدوران في منتصف المساحة اليمنى تماماً
+  camera.setViewOffset(w, h, -w * 0.185, 0, w, h);
+  camera.position.set(dist * 0.72, dist * 0.30, dist * 0.72);
+  controls.target.set(0, 0.45, 0);
+  controls.update();
+}
+
+window.addEventListener('resize', updateResponsiveFraming);
+updateResponsiveFraming();
+
 new THREE.GLTFLoader().load('models/car.glb', (gltf) => {
   carModel = gltf.scene;
   const box = new THREE.Box3().setFromObject(carModel);
   const center = box.getCenter(new THREE.Vector3());
   const size = box.getSize(new THREE.Vector3());
-  const scale = 3.85 / Math.max(size.x, size.y, size.z);
+  // حجم متوازن (3.1 وحدة) يضمن عدم ملامسة البطاقة اليسرى أو حافة الشاشة اليمنى أثناء الدوران 360°
+  const scale = 3.1 / Math.max(size.x, size.y, size.z);
   carModel.scale.setScalar(scale);
-  carModel.position.set((-center.x * scale) + 1.05, -box.min.y * scale, -center.z * scale);
+  // وضع الإطارات على الأرض مباشرة (y = 0) وفي مركز الدوران (0, 0, 0)
+  carModel.position.set(-center.x * scale, -box.min.y * scale, -center.z * scale);
+  carModel.rotation.y = -0.55;
   carModel.traverse(c => { c.frustumCulled = false; });
-  carModel.rotation.y = -0.45;
 
   carModel.traverse((child) => {
     if (child.isMesh && child.material) {
@@ -75,6 +92,7 @@ new THREE.GLTFLoader().load('models/car.glb', (gltf) => {
     }
   });
   scene.add(carModel);
+  updateResponsiveFraming();
 });
 
 const raycaster = new THREE.Raycaster();
