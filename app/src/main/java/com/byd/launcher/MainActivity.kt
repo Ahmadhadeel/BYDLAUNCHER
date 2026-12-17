@@ -678,12 +678,10 @@ class MainActivity : Activity(), LocationListener, SensorEventListener {
         screensaverBox.visibility = View.VISIBLE
         carWeb.evaluateJavascript("setScreensaver(true); setDayNightMode(true);", null)
     }
-
     private fun exitScreensaver() {
         screensaverBox.visibility = View.GONE
         carWeb.evaluateJavascript("setScreensaver(false); setDayNightMode(false);", null)
     }
-
     override fun onSensorChanged(event: SensorEvent?) {
         if (event?.sensor?.type == Sensor.TYPE_ACCELEROMETER) {
             val pitch = Math.toDegrees(Math.atan2(event.values[0].toDouble(), event.values[2].toDouble())).toInt()
