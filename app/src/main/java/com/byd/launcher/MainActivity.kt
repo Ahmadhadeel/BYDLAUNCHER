@@ -112,7 +112,7 @@ class MainActivity : Activity(), LocationListener {
     private var winOpen = false; private var doorsOpen = false; private var lightsOn = false
     private var acOn = true; private var autoOn = true; private var frontDefrost = false; private var rearMirrorHeat = false
     private var steeringHeat = false; private var drvSeat = 0; private var pasSeat = 0; private var fanSpeed = 3
-    private var lastExecutedCmd = ""; private var radarActive = false; private var weatherFetched = false; private var downX = 0f
+    private var lastExecutedCmd = ""; private var radarActive = false; private var themeIdx = 0; private var weatherFetched = false; private var downX = 0f
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -180,7 +180,18 @@ class MainActivity : Activity(), LocationListener {
                 triggerAction(if (radarActive) "تفعيل حساسات الاصطفاف الأمامية والخلفية" else "إيقاف حساسات الاصطفاف")
             }
         }
-        topBar.addView(clockText); topBar.addView(topStatusText); topBar.addView(parkBtn); topBar.addView(camBtn); topBar.addView(adasBtn); topBar.addView(navBtn); topBar.addView(speedBadge)
+        val themeBtn = TextView(this).apply {
+            text = "🎨 البيئة"; textSize = 13f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD
+            background = roundBg("#CC8B5CF6", "#DDD6FE", 14f); setPadding(14, 6, 14, 6)
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(0, 0, 8, 0) }
+            setOnClickListener {
+                themeIdx = (themeIdx + 1) % 4
+                val names = listOf("شلالات وبحيرة حية", "طريق نيون ليلي", "غروب صحراوي ذهبي", "استوديو BYD المستقبل")
+                carWeb.evaluateJavascript("setTheme($themeIdx);", null)
+                triggerAction("تغيير الخلفية إلى ${names[themeIdx]}")
+            }
+        }
+        topBar.addView(clockText); topBar.addView(topStatusText); topBar.addView(themeBtn); topBar.addView(parkBtn); topBar.addView(camBtn); topBar.addView(adasBtn); topBar.addView(navBtn); topBar.addView(speedBadge)
 
         val contentRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f) }
         val leftGlassCard = LinearLayout(this).apply {
