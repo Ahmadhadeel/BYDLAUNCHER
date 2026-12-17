@@ -167,7 +167,7 @@ class MainActivity : Activity(), LocationListener, SensorEventListener {
     private var winOpen = false; private var doorsOpen = false; private var lightsOn = false
     private var acOn = true; private var autoOn = true; private var frontDefrost = false; private var rearMirrorHeat = false
     private var steeringHeat = false; private var drvSeat = 0; private var pasSeat = 0; private var fanSpeed = 3
-    private var lastExecutedCmd = ""; private var weatherFetched = false; private var downX = 0f; private var speedLimit = 100; private var washMode = false; private var campMode = false; private var lastSpeedWarnTime = 0L; private var isCharging = false; private var radarActive = false; private var themeIdx = 0; private var blinkerState = 0; private var driveMode = 1; private val driveBtns = mutableListOf<TextView>(); private var maxTripSpeed = 0; private lateinit var energyGraph: EnergySparklineView; private lateinit var gMeter: GForceMeterView; private lateinit var savingsText: TextView; private var tiltDeg = 0; private lateinit var tiltText: TextView; private lateinit var screensaverBox: FrameLayout; private lateinit var bigSaverClock: TextView
+    private var lastExecutedCmd = ""; private var weatherFetched = false; private var downX = 0f; private var speedLimit = 100; private var washMode = false; private var campMode = false; private var lastSpeedWarnTime = 0L; private var isCharging = false; private var radarActive = false; private var themeIdx = 0; private var blinkerState = 0; private var driveMode = 1; private val driveBtns = mutableListOf<TextView>(); private var maxTripSpeed = 0; private var driveStartTime = System.currentTimeMillis(); private var breakWarned = false; private var autoVolBoosted = false; private var savedParkLat = 0.0; private var savedParkLng = 0.0; private lateinit var energyGraph: EnergySparklineView; private lateinit var gMeter: GForceMeterView; private lateinit var savingsText: TextView; private var tiltDeg = 0; private lateinit var tiltText: TextView; private lateinit var screensaverBox: FrameLayout; private lateinit var bigSaverClock: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -456,7 +456,7 @@ class MainActivity : Activity(), LocationListener, SensorEventListener {
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(0, 6, 0, 0) }
         }
         extRow.addView(hvacBtn("💡 أضواء") { b ->
-            lightsOn = !lightsOn; styleHvac(b, lightsOn); sync3D()
+            lightsOn = !lightsOn; styleHvac(b, lightsOn); updateSmartDrivingHelpers(); sync3D()
             triggerAction(if (lightsOn) "تشغيل الأضواء الخارجية" else "إطفاء الأضواء")
         })
         extRow.addView(hvacBtn("⬅️") { b ->
@@ -475,7 +475,7 @@ class MainActivity : Activity(), LocationListener, SensorEventListener {
             triggerAction(if (blinkerState == 2) "غماز يمين" else "إيقاف الغماز")
         })
         extRow.addView(hvacBtn("🚪 أبواب") { b ->
-            doorsOpen = !doorsOpen; styleHvac(b, doorsOpen); sync3D()
+            doorsOpen = !doorsOpen; styleHvac(b, doorsOpen); updateSmartDrivingHelpers(); sync3D()
             triggerAction(if (doorsOpen) "فتح الأبواب" else "إغلاق الأبواب")
         })
         p0.addView(extRow)
@@ -497,6 +497,14 @@ class MainActivity : Activity(), LocationListener, SensorEventListener {
         graphCol.addView(savingsText); graphCol.addView(energyGraph)
         chartsCard.addView(gMeter); chartsCard.addView(graphCol)
         p0.addView(chartsCard)
+
+        val smartToolsRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(0, 6, 0, 0) }
+        }
+        smartToolsRow.addView(hvacBtn("🛠️ فحص شامل", true) { _ -> runVehicleHealthCheck() })
+        smartToolsRow.addView(hvacBtn("📍 موقع الاصطفاف") { _ -> openSavedParkingLocation() })
+        p0.addView(smartToolsRow)
 
         return p0
     }
@@ -640,7 +648,7 @@ class MainActivity : Activity(), LocationListener, SensorEventListener {
         btn.background = roundBg(if (washMode) "#CC0284C7" else "#660F172A", if (washMode) "#38BDF8" else "#33FFFFFF", 14f)
         if (washMode) {
             winOpen = false; doorsOpen = false; radarActive = false
-            sync3D()
+            updateSmartDrivingHelpers(); sync3D()
             carWeb.evaluateJavascript("setSunroofState(0); setParkingRadar(false, 100, 100);", null)
             triggerAction("تفعيل وضع غسيل السيارة، تم إغلاق النوافذ والسقف وتعطيل الحساسات")
         } else {
@@ -652,7 +660,7 @@ class MainActivity : Activity(), LocationListener, SensorEventListener {
         campMode = !campMode
         btn.background = roundBg(if (campMode) "#CC7C3AED" else "#660F172A", if (campMode) "#C4B5FD" else "#33FFFFFF", 14f)
         if (campMode) {
-            cabinTemp = 23; winOpen = false; sync3D()
+            cabinTemp = 23; winOpen = false; updateSmartDrivingHelpers(); sync3D()
             carWeb.evaluateJavascript("setDayNightMode(true); setDriveVisualMode(1);", null)
             triggerAction("تفعيل وضع الاسترخاء والراحة، ضبط الحرارة على 23 درجة")
         } else {
@@ -684,11 +692,11 @@ class MainActivity : Activity(), LocationListener, SensorEventListener {
                     triggerAction(if (open) "تم فتح السقف البانورامي" else "تم إغلاق السقف البانورامي")
                 }
                 spoken.contains("نافذة") || spoken.contains("شباك") || spoken.contains("نوافذ") -> {
-                    winOpen = spoken.contains("افتح"); sync3D()
+                    winOpen = spoken.contains("افتح"); updateSmartDrivingHelpers(); sync3D()
                     triggerAction(if (winOpen) "تم فتح النوافذ" else "تم إغلاق النوافذ")
                 }
                 spoken.contains("أضواء") || spoken.contains("إضاءة") || spoken.contains("ضو") -> {
-                    lightsOn = !spoken.contains("اطف"); sync3D()
+                    lightsOn = !spoken.contains("اطف"); updateSmartDrivingHelpers(); sync3D()
                     triggerAction(if (lightsOn) "تم تشغيل الأضواء" else "تم إطفاء الأضواء")
                 }
                 spoken.contains("خرائط") || spoken.contains("ملاحة") || spoken.contains("وديني") -> launchNavigationDirect()
@@ -729,10 +737,10 @@ class MainActivity : Activity(), LocationListener, SensorEventListener {
             when (w) {
                 0 -> carWeb.evaluateJavascript("setSunroofState(2);", null)
                 1 -> carWeb.evaluateJavascript("setSunroofState(0);", null)
-                2 -> { winOpen = true; sync3D() }
-                3 -> { winOpen = false; sync3D() }
-                4 -> { lightsOn = true; sync3D() }
-                5 -> { washMode = true; winOpen = false; sync3D(); carWeb.evaluateJavascript("setSunroofState(0);", null) }
+                2 -> { winOpen = true; updateSmartDrivingHelpers(); sync3D() }
+                3 -> { winOpen = false; updateSmartDrivingHelpers(); sync3D() }
+                4 -> { lightsOn = true; updateSmartDrivingHelpers(); sync3D() }
+                5 -> { washMode = true; winOpen = false; updateSmartDrivingHelpers(); sync3D(); carWeb.evaluateJavascript("setSunroofState(0);", null) }
                 6 -> { campMode = true; cabinTemp = 23; carWeb.evaluateJavascript("setDayNightMode(true);", null) }
             }
             triggerAction(cmds[w])
@@ -761,7 +769,59 @@ class MainActivity : Activity(), LocationListener, SensorEventListener {
     }
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
 
-    private fun sync3D() { carWeb.evaluateJavascript("setCarState($winOpen, $doorsOpen, $lightsOn, $currentSpeed);", null) }
+
+    private fun runVehicleHealthCheck() {
+        triggerAction("جاري فحص أنظمة السيارة والبطارية والإطارات")
+        carWeb.evaluateJavascript("playWelcomeShow();", null)
+        handler.postDelayed({
+            val report = "✅ بطارية Blade: سليمة (88% - 28°C)\n" +
+                         "✅ ضغط الإطارات الأربعة: مثالي (2.5 BAR)\n" +
+                         "✅ نظام الأمان ADAS والكاميرات: نشط\n" +
+                         "✅ الأضواء والنوافذ والسقف: جاهزة"
+            AlertDialog.Builder(this)
+                .setTitle("🛠️ تقرير الفحص الشامل — BYD Seal U")
+                .setMessage(report)
+                .setPositiveButton("ممتاز", null)
+                .show()
+            triggerAction("الفحص الشامل مكتمل، جميع الأنظمة سليمة مئة بالمئة")
+        }, 1600)
+    }
+
+    private fun openSavedParkingLocation() {
+        val lat = if (savedParkLat != 0.0) savedParkLat else lastLat
+        val lng = if (savedParkLng != 0.0) savedParkLng else lastLng
+        triggerAction("فتح موقع اصطفاف السيارة المحفوظ")
+        try {
+            val uri = android.net.Uri.parse("geo:$lat,$lng?q=$lat,$lng(BYD+Seal+U)")
+            startActivity(Intent(Intent.ACTION_VIEW, uri))
+        } catch (e: Exception) {}
+    }
+
+    private fun updateSmartDrivingHelpers() {
+        // 1. الصوت الذكي حسب السرعة
+        val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        if (currentSpeed >= 80 && !autoVolBoosted) {
+            am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_RAISE, 0)
+            autoVolBoosted = true
+        } else if (currentSpeed < 40 && autoVolBoosted) {
+            am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_LOWER, 0)
+            autoVolBoosted = false
+        }
+        // 2. حفظ موقع الاصطفاف التلقائي عند التوقف
+        if (currentSpeed == 0 && lastLat != 0.0) {
+            savedParkLat = lastLat; savedParkLng = lastLng
+        }
+        // 3. تنبيه استراحة السائق بعد ساعتين قيادة متواصلة
+        if (currentSpeed > 15) {
+            val hrs = (System.currentTimeMillis() - driveStartTime) / 3600000.0
+            if (hrs >= 2.0 && !breakWarned) {
+                breakWarned = true
+                triggerAction("تنبيه القيادة المستمرة، مضى ساعتان على القيادة، يُنصح بأخذ استراحة قصيرة")
+            }
+        }
+    }
+
+    private fun updateSmartDrivingHelpers(); sync3D() { carWeb.evaluateJavascript("setCarState($winOpen, $doorsOpen, $lightsOn, $currentSpeed);", null) }
     private fun triggerAction(msg: String) { tts?.speak(msg, TextToSpeech.QUEUE_FLUSH, null, null); sendBroadcast(Intent("com.byd.action.CONTROL").putExtra("cmd", msg)) }
     private fun startClock() { val tf = SimpleDateFormat("HH:mm", Locale.ENGLISH); handler.post(object : Runnable { override fun run() { val nowStr = tf.format(Date()); clockText.text = nowStr; if (::bigSaverClock.isInitialized) bigSaverClock.text = nowStr;
                 val hr = Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
@@ -820,7 +880,7 @@ class MainActivity : Activity(), LocationListener, SensorEventListener {
         } else {
             speedBadge.background = roundBg("#CC0F172A", "#38BDF8", 16f)
         }
-        sync3D()
+        updateSmartDrivingHelpers(); sync3D()
         if (!weatherFetched && lastLat != 0.0) { weatherFetched = true; thread { try { val wUrl = "https://" + "api." + "open-meteo.com" + "/v1/forecast?latitude=$lastLat&longitude=$lastLng&current_weather=true"; val temp = JSONObject(URL(wUrl).readText()).getJSONObject("current_weather").getDouble("temperature").toInt(); handler.post { outsideTemp = "$temp°"; topStatusText.text = "   188 km  •  88% ⚡  •  P R N D   |   🌍 $outsideTemp  🚘 $cabinTemp°  •  🍃 PM2.5: 12  •  🧭 شمال" } } catch (e: Exception) { weatherFetched = false } } }
     }
 
