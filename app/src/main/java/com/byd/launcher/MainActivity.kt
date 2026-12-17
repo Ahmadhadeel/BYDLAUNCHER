@@ -46,7 +46,7 @@ class RedDialView(context: Context, private val isRpm: Boolean) : View(context) 
         super.onDraw(canvas)
         val w = width.toFloat(); val h = height.toFloat(); val size = min(w, h)
         if (size <= 0) return
-        val cx = w / 2f; val cy = h / 2f + size * 0.04f; val r = size * 0.38f
+        val cx = w / 2f; val cy = h / 2f + size * 0.04f; val r = size * 0.34f
         val maxVal = if (isRpm) 8f else 240f
         bgArc.strokeWidth = size * 0.055f; valArc.strokeWidth = size * 0.055f
         valArc.color = if (isRpm) Color.parseColor("#F97316") else Color.parseColor("#EF4444")
@@ -62,7 +62,7 @@ class RedDialView(context: Context, private val isRpm: Boolean) : View(context) 
             tickPaint.strokeWidth = size * (if (major) 0.009f else 0.004f); tickPaint.color = Color.parseColor("#7F1D1D")
             canvas.drawLine((cx + sR * cos(rad)).toFloat(), (cy + sR * sin(rad)).toFloat(), (cx + eR * cos(rad)).toFloat(), (cy + eR * sin(rad)).toFloat(), tickPaint)
             if (major) {
-                val tR = r + size * 0.115f; textPaint.color = Color.parseColor("#FCA5A5")
+                val tR = r + size * 0.105f; textPaint.color = Color.parseColor("#FCA5A5")
                 canvas.drawText(if (isRpm) (i / 2).toString() else (i * 10).toString(), (cx + tR * cos(rad)).toFloat(), (cy + tR * sin(rad)).toFloat() + textPaint.textSize * 0.35f, textPaint)
             }
         }
