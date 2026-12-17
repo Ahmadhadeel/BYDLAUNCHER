@@ -191,7 +191,7 @@ class MainActivity : Activity(), LocationListener {
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         }
         songInfo.addView(TextView(this).apply { text = "BYD Media & Climate"; textSize = 13f; setTextColor(Color.parseColor("#0F172A")); typeface = Typeface.DEFAULT_BOLD })
-        songInfo.addView(TextView(this).apply { text = "اضغط للتحكم بالموسيقى والتكييف"; textSize = 11f; setTextColor(Color.parseColor("#64748B") })
+        songInfo.addView(TextView(this).apply { text = "اضغط للتحكم بالموسيقى والتكييف"; textSize = 11f; setTextColor(Color.parseColor("#64748B") }))
         val prevBtn = TextView(this).apply { text = "⏮"; textSize = 18f; setPadding(10, 4, 10, 4); setOnClickListener { sendMediaKey(KeyEvent.KEYCODE_MEDIA_PREVIOUS) } }
         val nextBtn = TextView(this).apply { text = "⏭"; textSize = 18f; setPadding(10, 4, 10, 4); setOnClickListener { sendMediaKey(KeyEvent.KEYCODE_MEDIA_NEXT) } }
         mediaRow.addView(playIcon); mediaRow.addView(songInfo); mediaRow.addView(prevBtn); mediaRow.addView(nextBtn)
