@@ -97,6 +97,49 @@ scene.add(chargeRing);
 let isCharging = false;
 
 let isRegenActive = false;
+
+// 1. مجسم بطارية BYD Blade Battery والمحرك الداخلي لوضع X-Ray
+const xrayGroup = new THREE.Group();
+const bladePack = new THREE.Mesh(
+  new THREE.BoxGeometry(1.35, 0.14, 2.2),
+  new THREE.MeshBasicMaterial({ color: 0x10b981, wireframe: true, transparent: true, opacity: 0.85 })
+);
+bladePack.position.set(0, -0.18, 0);
+const bladeCore = new THREE.Mesh(
+  new THREE.BoxGeometry(1.30, 0.10, 2.15),
+  new THREE.MeshBasicMaterial({ color: 0x059669, transparent: true, opacity: 0.45 })
+);
+bladeCore.position.set(0, -0.18, 0);
+const frontMotor = new THREE.Mesh(
+  new THREE.CylinderGeometry(0.22, 0.22, 0.65, 16),
+  new THREE.MeshBasicMaterial({ color: 0x38bdf8, wireframe: true })
+);
+frontMotor.rotation.z = Math.PI / 2; frontMotor.position.set(0, -0.12, 1.35);
+xrayGroup.add(bladePack); xrayGroup.add(bladeCore); xrayGroup.add(frontMotor);
+xrayGroup.visible = false;
+scene.add(xrayGroup);
+
+// 2. موجات سونار دائرية نابضة حول السيارة
+const sonarWave = new THREE.Mesh(
+  new THREE.RingGeometry(1.5, 1.62, 64),
+  new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide, transparent: true, opacity: 0.0 })
+);
+sonarWave.rotation.x = -Math.PI / 2; sonarWave.position.y = -0.385;
+scene.add(sonarWave);
+
+let isXray = false;
+let bodyMaterials = [];
+
+window.setXrayMode = function(active) {
+  isXray = active;
+  xrayGroup.visible = active;
+  bodyMaterials.forEach(m => {
+    m.transparent = active;
+    m.opacity = active ? 0.16 : 1.0;
+    m.needsUpdate = true;
+  });
+};
+
 window.setCustomAmbient = function(hexInt) {
   cabinLight.color.setHex(hexInt);
   cabinLight.intensity = 2.8;
@@ -180,6 +223,7 @@ new THREE.GLTFLoader().load('models/car.glb', (gltf) => {
       const mName = (child.material.name || "").toLowerCase();
       if (mName.includes("emiss") || mName.includes("tail_light") || mName.includes("hl_map") || mName.includes("light")) lightMaterials.push(child.material);
       if (mName.includes("glass1") || mName.includes("black_glass")) glassMaterials.push(child.material);
+      else bodyMaterials.push(child.material);
       const nLow = (child.name || "").toLowerCase();
       if (nLow.includes("door") || nLow.includes("dr_") || nLow.includes("porte")) doorMeshes.push({ mesh: child, origRotY: child.rotation.y, origPosX: child.position.x });
       if (nLow.includes("wheel") || nLow.includes("tyre") || nLow.includes("tire") || nLow.includes("rim") || nLow.includes("disk")) wheelObjects.push(child);
@@ -260,6 +304,14 @@ function animate() {
   if (carSpeed > 0) {
     const spinDelta = carSpeed * 0.0045;
     wheelObjects.forEach(w => { w.rotation.x += spinDelta; });
+  }
+  if (radarGroup.visible) {
+    const tSonar = (Date.now() % 1600) / 1600;
+    const sScale = 1.0 + tSonar * 0.65;
+    sonarWave.scale.set(sScale, sScale, 1);
+    sonarWave.material.opacity = (1.0 - tSonar) * 0.75;
+  } else {
+    sonarWave.material.opacity = 0.0;
   }
   if (isCharging || isRegenActive) {
     chargeRing.material.color.setHex(isRegenActive ? 0x38bdf8 : 0x10b981);

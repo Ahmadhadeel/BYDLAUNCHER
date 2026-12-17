@@ -167,7 +167,7 @@ class MainActivity : Activity(), LocationListener, SensorEventListener {
     private var winOpen = false; private var doorsOpen = false; private var lightsOn = false
     private var acOn = true; private var autoOn = true; private var frontDefrost = false; private var rearMirrorHeat = false
     private var steeringHeat = false; private var drvSeat = 0; private var pasSeat = 0; private var fanSpeed = 3
-    private var lastExecutedCmd = ""; private var weatherFetched = false; private var downX = 0f; private var speedLimit = 100; private var washMode = false; private var campMode = false; private var lastSpeedWarnTime = 0L; private var isCharging = false; private var radarActive = false; private var themeIdx = 0; private var blinkerState = 0; private var driveMode = 1; private val driveBtns = mutableListOf<TextView>(); private var maxTripSpeed = 0; private var driveStartTime = System.currentTimeMillis(); private var breakWarned = false; private var autoVolBoosted = false; private var savedParkLat = 0.0; private var savedParkLng = 0.0; private var prevSpeed = 0; private var childLockOn = false; private lateinit var energyGraph: EnergySparklineView; private lateinit var gMeter: GForceMeterView; private lateinit var savingsText: TextView; private var tiltDeg = 0; private lateinit var tiltText: TextView; private lateinit var screensaverBox: FrameLayout; private lateinit var bigSaverClock: TextView
+    private var lastExecutedCmd = ""; private var weatherFetched = false; private var downX = 0f; private var speedLimit = 100; private var washMode = false; private var campMode = false; private var lastSpeedWarnTime = 0L; private var isCharging = false; private var radarActive = false; private var themeIdx = 0; private var blinkerState = 0; private var driveMode = 1; private val driveBtns = mutableListOf<TextView>(); private var maxTripSpeed = 0; private var driveStartTime = System.currentTimeMillis(); private var breakWarned = false; private var autoVolBoosted = false; private var savedParkLat = 0.0; private var savedParkLng = 0.0; private var prevSpeed = 0; private var childLockOn = false; private var xrayOn = false; private lateinit var energyGraph: EnergySparklineView; private lateinit var gMeter: GForceMeterView; private lateinit var savingsText: TextView; private var tiltDeg = 0; private lateinit var tiltText: TextView; private lateinit var screensaverBox: FrameLayout; private lateinit var bigSaverClock: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -337,6 +337,14 @@ class MainActivity : Activity(), LocationListener, SensorEventListener {
             })
         }
         camAnglesBar.addView(TextView(this).apply {
+            text = "🩻 X-Ray"; textSize = 11f; setTextColor(Color.parseColor("#10B981")); typeface = Typeface.DEFAULT_BOLD; setPadding(10, 4, 10, 4)
+            setOnClickListener {
+                xrayOn = !xrayOn
+                carWeb.evaluateJavascript("setXrayMode($xrayOn);", null)
+                triggerAction(if (xrayOn) "تفعيل الرؤية الشفافة لبطارية بليد والمحرك" else "إغلاق وضع الرؤية الشفافة")
+            }
+        })
+        camAnglesBar.addView(TextView(this).apply {
             text = "🕰️ عرض"; textSize = 11f; setTextColor(Color.parseColor("#38BDF8")); typeface = Typeface.DEFAULT_BOLD; setPadding(10, 4, 10, 4)
             setOnClickListener { enterScreensaver() }
         })
@@ -355,6 +363,20 @@ class MainActivity : Activity(), LocationListener, SensorEventListener {
             })
         }
         rightArea.addView(paletteBar)
+        val ownerPlaque = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.START
+            background = roundBg("#800F172A", "#F59E0B", 16f); setPadding(14, 6, 14, 6)
+            layoutParams = RelativeLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                addRule(RelativeLayout.ALIGN_PARENT_TOP); addRule(RelativeLayout.ALIGN_PARENT_LEFT); setMargins(10, 6, 0, 0)
+            }
+        }
+        ownerPlaque.addView(TextView(this).apply {
+            text = "🪪 ENG. AHMAD DAGHER EDITION"; textSize = 11f; setTextColor(Color.parseColor("#FDE047")); typeface = Typeface.DEFAULT_BOLD
+        })
+        ownerPlaque.addView(TextView(this).apply {
+            text = "2024 BYD SEAL U • CLOUD ENCRYPTED"; textSize = 9.5f; setTextColor(Color.parseColor("#CBD5E1"))
+        })
+        rightArea.addView(ownerPlaque)
         rightArea.addView(camAnglesBar)
         val quickDock = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER
@@ -784,7 +806,8 @@ class MainActivity : Activity(), LocationListener, SensorEventListener {
             if (::gMeter.isInitialized) { gMeter.gx = (event.values[1] / 9.8f); gMeter.gy = ((event.values[0] - 6.8f) / 9.8f); gMeter.invalidate() }
             if (Math.abs(cleanPitch - tiltDeg) >= 2) {
                 tiltDeg = cleanPitch
-                tiltText.text = "🧭 زاوية الميلان: ${tiltDeg}° (${if (tiltDeg > 2) "صعود" else if (tiltDeg < -2) "نزول" else "مستوٍ"})"
+                val adjRange = (450 - (tiltDeg * 3)).coerceIn(360, 520)
+                tiltText.text = "⛰️ ميلان: ${tiltDeg}° • مدى التضاريس: $adjRange km"
             }
         }
     }
