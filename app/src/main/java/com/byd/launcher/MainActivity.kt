@@ -144,7 +144,7 @@ class MainActivity : Activity(), LocationListener {
         clockText = TextView(this).apply { textSize = 22f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD; setShadowLayer(4f, 0f, 2f, Color.BLACK) }
         topStatusText = TextView(this).apply {
             text = "   188 km  •  88% ⚡  •  P R N D   |   🌍 29°  🚘 24°  •  🍃 PM2.5: 12  •  🧭 شمال"
-            textSize = 13f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD; setShadowLayer(4f, 0f, 2f, Color.BLACK)
+            textSize = 11.5f; maxLines = 1; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD; setShadowLayer(4f, 0f, 2f, Color.BLACK)
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         }
         speedBadge = TextView(this).apply {
@@ -152,25 +152,25 @@ class MainActivity : Activity(), LocationListener {
             background = roundBg("#CC0F172A", "#38BDF8", 16f); setPadding(14, 6, 14, 6)
         }
         val camBtn = TextView(this).apply {
-            text = "📷 360°"; textSize = 13f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD
+            text = "📷 360°"; textSize = 11.5f; maxLines = 1; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD
             background = roundBg("#CC0284C7", "#38BDF8", 14f); setPadding(14, 6, 14, 6)
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(0, 0, 8, 0) }
             setOnClickListener { launchBydCamera360() }
         }
         val adasBtn = TextView(this).apply {
-            text = "🛡️ ADAS"; textSize = 13f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD
+            text = "🛡️ ADAS"; textSize = 11.5f; maxLines = 1; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD
             background = roundBg("#CC10B981", "#6EE7B7", 14f); setPadding(14, 6, 14, 6)
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(0, 0, 8, 0) }
             setOnClickListener { openAdasPanel() }
         }
         val navBtn = TextView(this).apply {
-            text = "🗺️ الملاحة"; textSize = 13f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD
+            text = "🗺️ الملاحة"; textSize = 11.5f; maxLines = 1; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD
             background = roundBg("#CCF59E0B", "#FDE68A", 14f); setPadding(14, 6, 14, 6)
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(0, 0, 10, 0) }
             setOnClickListener { launchNavigationDirect() }
         }
         val parkBtn = TextView(this).apply {
-            text = "📡 حساسات"; textSize = 13f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD
+            text = "📡 حساسات"; textSize = 11.5f; maxLines = 1; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD
             background = roundBg("#CC64748B", "#CBD5E1", 14f); setPadding(14, 6, 14, 6)
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(0, 0, 8, 0) }
             setOnClickListener {
