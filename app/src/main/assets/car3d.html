@@ -90,17 +90,27 @@ try {
 
   renderer.domElement.addEventListener('pointerup', (e) => {
     const dist = Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y);
-    if (dist < 10 && carModel) {
+    if (dist < 10 && carModel && window.AndroidBridge) {
       pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
       pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
       raycaster.setFromCamera(pointer, camera);
       const hits = raycaster.intersectObject(carModel, true);
       if (hits.length > 0) {
-        const hitPoint = hits[0].point;
+        const pt = hits[0].point;
         const box = new THREE.Box3().setFromObject(carModel);
-        const relY = (hitPoint.y - box.min.y) / (box.max.y - box.min.y);
-        if (relY > 0.68 && window.AndroidBridge) {
-          window.AndroidBridge.onRoofClicked();
+        const relX = (pt.x - box.min.x) / (box.max.x - box.min.x);
+        const relY = (pt.y - box.min.y) / (box.max.y - box.min.y);
+        const relZ = (pt.z - box.min.z) / (box.max.z - box.min.z);
+
+        if (relY > 0.68) {
+          window.AndroidBridge.onPartTouched("ROOF");
+        } else if (relZ < 0.25 && relY > 0.30) {
+          window.AndroidBridge.onPartTouched("TRUNK");
+        } else if (relY >= 0.42 && relY <= 0.68 && relZ >= 0.25 && relZ <= 0.72) {
+          const isFront = relZ > 0.48;
+          const isRight = relX > 0.5;
+          const winId = (isFront ? "FRONT_" : "REAR_") + (isRight ? "RIGHT" : "LEFT");
+          window.AndroidBridge.onPartTouched(winId);
         }
       }
     }

@@ -113,7 +113,7 @@ class MainActivity : Activity(), LocationListener {
             settings.domStorageEnabled = true
             addJavascriptInterface(object {
                 @JavascriptInterface
-                fun onRoofClicked() { handler.post { showSunroofMenu() } }
+                fun onPartTouched(part: String) { handler.post { showPartControlMenu(part) } }
             }, "AndroidBridge")
             webViewClient = object : WebViewClient() {
                 override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
@@ -148,22 +148,43 @@ class MainActivity : Activity(), LocationListener {
     }
 
 
-    private fun showSunroofMenu() {
-        val options = arrayOf(
-            "☀️ فتح الستارة البانورامية",
-            "🌑 إغلاق الستارة البانورامية",
-            "🪟 فتح فتحة السقف بالكامل",
-            "🔒 إغلاق فتحة السقف",
-            "💨 تهوية فتحة السقف (Tilt)"
-        )
-        AlertDialog.Builder(this)
-            .setTitle("التحكم بالسقف البانورامي والستارة")
-            .setItems(options) { _, which ->
-                val chosen = options[which]
-                val level = when (which) { 2 -> 2; 0, 4 -> 1; else -> 0 }
-                carWeb.evaluateJavascript("setSunroofState($level);", null)
-                triggerAction(chosen)
-            }.show()
+    private fun showPartControlMenu(part: String) {
+        when (part) {
+            "ROOF" -> {
+                val opts = arrayOf("☀️ فتح الستارة البانورامية", "🌑 إغلاق الستارة البانورامية", "🪟 فتح فتحة السقف بالكامل", "🔒 إغلاق فتحة السقف", "💨 تهوية فتحة السقف (Tilt)")
+                AlertDialog.Builder(this).setTitle("التحكم بالسقف البانورامي والستارة").setItems(opts) { _, w ->
+                    val lvl = when (w) { 2 -> 2; 0, 4 -> 1; else -> 0 }
+                    carWeb.evaluateJavascript("setSunroofState($lvl);", null)
+                    triggerAction(opts[w])
+                }.show()
+            }
+            "TRUNK" -> {
+                val opts = arrayOf("📦 فتح الصندوق الخلفي بالكامل", "🔒 إغلاق الصندوق الخلفي", "📐 فتح الصندوق الخلفي جزئياً (50%)")
+                AlertDialog.Builder(this).setTitle("التحكم بالصندوق الخلفي الكهربائي").setItems(opts) { _, w ->
+                    triggerAction(opts[w])
+                }.show()
+            }
+            else -> {
+                val winName = when (part) {
+                    "FRONT_LEFT" -> "النافذة الأمامية اليسرى (السائق)"
+                    "FRONT_RIGHT" -> "النافذة الأمامية اليمنى (الراكب)"
+                    "REAR_LEFT" -> "النافذة الخلفية اليسرى"
+                    else -> "النافذة الخلفية اليمنى"
+                }
+                val opts = arrayOf(
+                    "🪟 فتح $winName",
+                    "🔒 إغلاق $winName",
+                    "💨 تهوية $winName (15%)",
+                    "🔓 فتح جميع النوافذ الأربع",
+                    "🛡️ إغلاق جميع النوافذ الأربع"
+                )
+                AlertDialog.Builder(this).setTitle(winName).setItems(opts) { _, w ->
+                    val openVisual = (w == 0 || w == 2 || w == 3)
+                    carWeb.evaluateJavascript("setSunroofState(${if (openVisual) 1 else 0});", null)
+                    triggerAction(opts[w])
+                }.show()
+            }
+        }
     }
 
     private fun sync3D() {
