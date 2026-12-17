@@ -103,6 +103,8 @@ class MainActivity : Activity(), LocationListener {
             setBackgroundColor(Color.parseColor("#050508"))
             settings.javaScriptEnabled = true
             settings.allowFileAccess = true
+            settings.allowFileAccessFromFileURLs = true
+            settings.allowUniversalAccessFromFileURLs = true
             settings.domStorageEnabled = true
             loadUrl("file:///android_asset/car3d.html")
         }

@@ -70,7 +70,7 @@ let lightMaterials = [];
 let glassMaterials = [];
 
 const loader = new THREE.GLTFLoader();
-loader.load('models/car.glb', (gltf) => {
+loader.load('models/car.glb', (gltf) => { console.log('GLB_LOADED');
   carModel = gltf.scene;
   const box = new THREE.Box3().setFromObject(carModel);
   const center = box.getCenter(new THREE.Vector3());
