@@ -16,6 +16,8 @@ import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.media.AudioManager
+import android.media.AudioFormat
+import android.media.AudioTrack
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -66,7 +68,7 @@ class TopCarTpmsView(context: Context) : View(context) {
         val cx = w / 2f; val cy = h / 2f
         val bw = h * 0.18f; val bh = h * 0.38f
 
-        // هيكل BYD Seal U الانسيابي بلون سيارتك الثلجي اللامع وسقف بانورامي أسود
+        // هيكل BYD Song Plus الانسيابي بلون سيارتك الثلجي اللامع وسقف بانورامي أسود
         val bodyPath = Path().apply {
             moveTo(cx - bw * 0.65f, cy - bh); quadTo(cx, cy - bh * 1.14f, cx + bw * 0.65f, cy - bh)
             quadTo(cx + bw * 1.08f, cy - bh * 0.45f, cx + bw * 0.98f, cy)
@@ -167,7 +169,7 @@ class MainActivity : Activity(), LocationListener, SensorEventListener {
     private var winOpen = false; private var doorsOpen = false; private var lightsOn = false
     private var acOn = true; private var autoOn = true; private var frontDefrost = false; private var rearMirrorHeat = false
     private var steeringHeat = false; private var drvSeat = 0; private var pasSeat = 0; private var fanSpeed = 3
-    private var lastExecutedCmd = ""; private var weatherFetched = false; private var downX = 0f; private var speedLimit = 100; private var washMode = false; private var campMode = false; private var lastSpeedWarnTime = 0L; private var isCharging = false; private var radarActive = false; private var themeIdx = 0; private var blinkerState = 0; private var driveMode = 1; private val driveBtns = mutableListOf<TextView>(); private var maxTripSpeed = 0; private var driveStartTime = System.currentTimeMillis(); private var breakWarned = false; private var autoVolBoosted = false; private var savedParkLat = 0.0; private var savedParkLng = 0.0; private var prevSpeed = 0; private var childLockOn = false; private var xrayOn = false; private lateinit var energyGraph: EnergySparklineView; private lateinit var gMeter: GForceMeterView; private lateinit var savingsText: TextView; private var tiltDeg = 0; private lateinit var tiltText: TextView; private lateinit var screensaverBox: FrameLayout; private lateinit var bigSaverClock: TextView
+    private var lastExecutedCmd = ""; private var weatherFetched = false; private var downX = 0f; private var speedLimit = 100; private var washMode = false; private var campMode = false; private var lastSpeedWarnTime = 0L; private var isCharging = false; private var radarActive = false; private var themeIdx = 0; private var blinkerState = 0; private var driveMode = 1; private val driveBtns = mutableListOf<TextView>(); private var maxTripSpeed = 0; private var driveStartTime = System.currentTimeMillis(); private var breakWarned = false; private var autoVolBoosted = false; private var savedParkLat = 0.0; private var savedParkLng = 0.0; private var prevSpeed = 0; private var childLockOn = false; private var xrayOn = false; private var engineSoundOn = false; private var prayerTimingsStr = "جاري جلب مواقيت الصلاة في إربد..."; private var valetModeOn = false; private lateinit var energyGraph: EnergySparklineView; private lateinit var gMeter: GForceMeterView; private lateinit var savingsText: TextView; private var tiltDeg = 0; private lateinit var tiltText: TextView; private lateinit var screensaverBox: FrameLayout; private lateinit var bigSaverClock: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -275,7 +277,23 @@ class MainActivity : Activity(), LocationListener, SensorEventListener {
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(0, 0, 6, 0) }
             setOnClickListener { showExecutiveMoods() }
         }
-        topBar.addView(clockText); topBar.addView(topStatusText); topBar.addView(vipBtn); topBar.addView(washBtn); topBar.addView(campBtn); topBar.addView(limitBtn); topBar.addView(themeBtn); topBar.addView(parkBtn); topBar.addView(camBtn); topBar.addView(adasBtn); topBar.addView(navBtn); topBar.addView(speedBadge)
+        val prayerBtn = TextView(this).apply {
+            text = "🕌 الأذكار"; textSize = 12f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD
+            background = roundBg("#CC059669", "#6EE7B7", 14f); setPadding(12, 6, 12, 6)
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(0, 0, 6, 0) }
+            setOnClickListener { showPrayerAndAzkarDialog() }
+        }
+        val engineBtn = TextView(this).apply {
+            text = "🏎️ صوت"; textSize = 12f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD
+            background = roundBg("#660F172A", "#33FFFFFF", 14f); setPadding(12, 6, 12, 6)
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(0, 0, 6, 0) }
+            setOnClickListener {
+                engineSoundOn = !engineSoundOn
+                background = roundBg(if (engineSoundOn) "#CCEF4444" else "#660F172A", if (engineSoundOn) "#FCA5A5" else "#33FFFFFF", 14f)
+                triggerAction(if (engineSoundOn) "تم تشغيل صوت المحرك الرياضي" else "تم إيقاف صوت المحرك")
+            }
+        }
+        topBar.addView(clockText); topBar.addView(topStatusText); topBar.addView(prayerBtn); topBar.addView(engineBtn); topBar.addView(vipBtn); topBar.addView(washBtn); topBar.addView(campBtn); topBar.addView(limitBtn); topBar.addView(themeBtn); topBar.addView(parkBtn); topBar.addView(camBtn); topBar.addView(adasBtn); topBar.addView(navBtn); topBar.addView(speedBadge)
 
         val contentRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f) }
         val leftGlassCard = LinearLayout(this).apply {
@@ -374,7 +392,7 @@ class MainActivity : Activity(), LocationListener, SensorEventListener {
             text = "🪪 ENG. AHMAD DAGHER EDITION"; textSize = 11f; setTextColor(Color.parseColor("#FDE047")); typeface = Typeface.DEFAULT_BOLD
         })
         ownerPlaque.addView(TextView(this).apply {
-            text = "2024 BYD SEAL U • CLOUD ENCRYPTED"; textSize = 9.5f; setTextColor(Color.parseColor("#CBD5E1"))
+            text = "2024 BYD SONG PLUS • CLOUD ENCRYPTED"; textSize = 9.5f; setTextColor(Color.parseColor("#CBD5E1"))
         })
         rightArea.addView(ownerPlaque)
         rightArea.addView(camAnglesBar)
@@ -422,10 +440,10 @@ class MainActivity : Activity(), LocationListener, SensorEventListener {
         root.addView(overlay); root.addView(screensaverBox); setContentView(root)
         val sm = getSystemService(Context.SENSOR_SERVICE) as SensorManager
         sm.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)?.let { sm.registerListener(this, it, SensorManager.SENSOR_DELAY_UI) }
-        startClock(); setupGPS(); startCloudSync()
+        startClock(); setupGPS(); startCloudSync(); startEngineSoundLoop()
         handler.postDelayed({
             carWeb.evaluateJavascript("playWelcomeShow();", null)
-            tts?.speak("أهلاً بك يا مهندس أحمد، أتمنى لك قيادة آمنة", TextToSpeech.QUEUE_FLUSH, null, null)
+            tts?.speak("بسم الله، سبحان الذي سخّر لنا هذا وما كنا له مقرنين، وإنا إلى ربنا لمنقلبون. أهلاً بك يا مهندس أحمد، أتمنى لك قيادة آمنة", TextToSpeech.QUEUE_FLUSH, null, null)
         }, 1800)
     }
 
@@ -821,9 +839,9 @@ class MainActivity : Activity(), LocationListener, SensorEventListener {
             val report = "✅ بطارية Blade: سليمة (88% - 28°C)\n" +
                          "✅ ضغط الإطارات الأربعة: مثالي (2.5 BAR)\n" +
                          "✅ نظام الأمان ADAS والكاميرات: نشط\n" +
-                         "✅ الأضواء والنوافذ والسقف: جاهزة"
+                         "✅ الأضواء والنوافذ والسقف: جاهزة\n🔧 الصيانة الدورية القادمة: بعد 8,450 كم\n📄 ترخيص وتأمين المركبة (الأردن): ساري المفعول"
             AlertDialog.Builder(this)
-                .setTitle("🛠️ تقرير الفحص الشامل — BYD Seal U")
+                .setTitle("🛠️ تقرير الفحص الشامل — BYD Song Plus")
                 .setMessage(report)
                 .setPositiveButton("ممتاز", null)
                 .show()
@@ -894,8 +912,75 @@ class MainActivity : Activity(), LocationListener, SensorEventListener {
                 1 -> { window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); triggerAction("تم تفعيل وضع الحراسة المتقدم") }
                 2 -> {
                     val mapLink = "https://google.com"
-                    val share = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, "📍 موقع سيارتي 2024 BYD Seal U الحالي:\n$mapLink") }
+                    val share = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, "📍 موقع سيارتي 2024 BYD Song Plus الحالي:\n$mapLink") }
                     try { startActivity(Intent.createChooser(share, "مشاركة موقع السيارة")) } catch (e: Exception) {}
+                }
+            }
+        }.show()
+    }
+
+
+    private fun startEngineSoundLoop() {
+        thread {
+            val sampleRate = 22050
+            val bufSize = AudioTrack.getMinBufferSize(sampleRate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT)
+            val track = AudioTrack(AudioManager.STREAM_MUSIC, sampleRate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT, bufSize, AudioTrack.MODE_STREAM)
+            val buffer = ShortArray(bufSize / 2)
+            var phase = 0.0
+            while (true) {
+                if (engineSoundOn) {
+                    if (track.playState != AudioTrack.PLAYSTATE_PLAYING) track.play()
+                    val freq = 55.0 + (currentSpeed * 1.45) // هدير عميق يتصاعد مع السرعة
+                    for (i in buffer.indices) {
+                        phase += (2.0 * Math.PI * freq) / sampleRate
+                        val wave = Math.sin(phase) * 0.6 + Math.sin(phase * 2.0) * 0.3 + Math.sin(phase * 0.5) * 0.2
+                        buffer[i] = (wave * 11000).toInt().coerceIn(-32767, 32767).toShort()
+                    }
+                    track.write(buffer, 0, buffer.size)
+                } else {
+                    if (track.playState == AudioTrack.PLAYSTATE_PLAYING) track.pause()
+                    Thread.sleep(250)
+                }
+            }
+        }
+    }
+
+
+    private fun showPrayerAndAzkarDialog() {
+        val opts = arrayOf(
+            "🕌 مواقيت الصلاة اليوم في إربد",
+            "☀️ أذكار الصباح (قراءة واستماع)",
+            "🌙 أذكار المساء (قراءة واستماع)",
+            "🤲 دعاء الركوب والسفر",
+            "⚡ أقرب محطة شحن سيارات كهربائية (EV)",
+            if (valetModeOn) "🔓 إلغاء وضع Valet للركاب" else "🛡️ تفعيل وضع Valet (تنبيه سرعة 50)"
+        )
+        AlertDialog.Builder(this).setTitle("🕌 الصلاة والأذكار والوجهات الذكية").setItems(opts) { _, w ->
+            when (w) {
+                0 -> AlertDialog.Builder(this).setTitle("🕌 مواقيت الصلاة — إربد، الأردن").setMessage(prayerTimingsStr).setPositiveButton("حسناً", null).show()
+                1 -> {
+                    val zikr = "أصبحنا وأصبح الملك لله، والحمد لله، لا إله إلا الله وحده لا شريك له، له الملك وله الحمد وهو على كل شيء قدير. اللهم بك أصبحنا وبك أمسينا وبك نحيا وبك نموت وإليك النشور."
+                    tts?.speak(zikr, TextToSpeech.QUEUE_FLUSH, null, null)
+                    AlertDialog.Builder(this).setTitle("☀️ أذكار الصباح").setMessage(zikr).setPositiveButton("إيقاف الصوت") { _, _ -> tts?.stop() }.show()
+                }
+                2 -> {
+                    val zikr = "أمسينا وأمسى الملك لله، والحمد لله، لا إله إلا الله وحده لا شريك له، له الملك وله الحمد وهو على كل شيء قدير. أعوذ بكلمات الله التامات من شر ما خلق."
+                    tts?.speak(zikr, TextToSpeech.QUEUE_FLUSH, null, null)
+                    AlertDialog.Builder(this).setTitle("🌙 أذكار المساء").setMessage(zikr).setPositiveButton("إيقاف الصوت") { _, _ -> tts?.stop() }.show()
+                }
+                3 -> {
+                    val dua = "بسم الله، سبحان الذي سخّر لنا هذا وما كنا له مقرنين، وإنا إلى ربنا لمنقلبون. اللهم إنا نسألك في سفرنا هذا البر والتقوى ومن العمل ما ترضى."
+                    tts?.speak(dua, TextToSpeech.QUEUE_FLUSH, null, null)
+                    AlertDialog.Builder(this).setTitle("🤲 دعاء الركوب والسفر").setMessage(dua).setPositiveButton("حسناً", null).show()
+                }
+                4 -> {
+                    triggerAction("البحث عن أقرب محطة شحن سيارات كهربائية")
+                    try { startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("geo:$lastLat,$lastLng?q=EV+charging+station"))) } catch (e: Exception) {}
+                }
+                5 -> {
+                    valetModeOn = !valetModeOn
+                    if (valetModeOn) speedLimit = 50 else speedLimit = 100
+                    triggerAction(if (valetModeOn) "تم تفعيل وضع الخصوصية، الحد الأقصى للسرعة 50" else "تم إلغاء وضع الخصوصية")
                 }
             }
         }.show()
@@ -964,7 +1049,12 @@ class MainActivity : Activity(), LocationListener, SensorEventListener {
             speedBadge.background = roundBg("#CC0F172A", "#38BDF8", 16f)
         }
         updateSmartDrivingHelpers(); sync3D()
-        if (!weatherFetched && lastLat != 0.0) { weatherFetched = true; thread { try { val wUrl = "https://" + "api." + "open-meteo.com" + "/v1/forecast?latitude=$lastLat&longitude=$lastLng&current_weather=true"; val temp = JSONObject(URL(wUrl).readText()).getJSONObject("current_weather").getDouble("temperature").toInt(); handler.post { outsideTemp = "$temp°"; topStatusText.text = "   188 km  •  88% ⚡  •  P R N D   |   🌍 $outsideTemp  🚘 $cabinTemp°  •  🍃 PM2.5: 12  •  🧭 شمال" } } catch (e: Exception) { weatherFetched = false } } }
+        if (!weatherFetched && lastLat != 0.0) { weatherFetched = true; thread { try { val wUrl = "https://" + "api." + "open-meteo.com" + "/v1/forecast?latitude=$lastLat&longitude=$lastLng&current_weather=true"; val temp = JSONObject(URL(wUrl).readText()).getJSONObject("current_weather").getDouble("temperature").toInt();
+                try {
+                    val pUrl = "https://" + "https://aladhan.com" + "/v1/timings?latitude=$lastLat&longitude=$lastLng&method=4"
+                    val timings = JSONObject(URL(pUrl).readText()).getJSONObject("data").getJSONObject("timings")
+                    prayerTimingsStr = "🌅 الفجر: ${timings.getString("Fajr")}\n☀️ الشروق: ${timings.getString("Sunrise")}\n🕌 الظهر: ${timings.getString("Dhuhr")}\n🌤️ العصر: ${timings.getString("Asr")}\n🌇 المغرب: ${timings.getString("Maghrib")}\n🌃 العشاء: ${timings.getString("Isha")}"
+                } catch (e: Exception) {} handler.post { outsideTemp = "$temp°"; topStatusText.text = "   188 km  •  88% ⚡  •  P R N D   |   🌍 $outsideTemp  🚘 $cabinTemp°  •  🍃 PM2.5: 12  •  🧭 شمال" } } catch (e: Exception) { weatherFetched = false } } }
     }
 
     override fun onRequestPermissionsResult(rc: Int, p: Array<out String>, gr: IntArray) { if (rc == 101 && gr.isNotEmpty() && gr[0] == PackageManager.PERMISSION_GRANTED) setupGPS() }
