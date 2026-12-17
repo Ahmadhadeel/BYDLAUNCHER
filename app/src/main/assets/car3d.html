@@ -87,6 +87,33 @@ scene.add(cabinLight);
 let wheelObjects = [];
 let isNightMode = false;
 
+const chargeRing = new THREE.Mesh(
+  new THREE.RingGeometry(1.65, 1.85, 64),
+  new THREE.MeshBasicMaterial({ color: 0x10b981, side: THREE.DoubleSide, transparent: true, opacity: 0.0 })
+);
+chargeRing.rotation.x = -Math.PI / 2;
+chargeRing.position.y = -0.38;
+scene.add(chargeRing);
+let isCharging = false;
+
+window.setChargingMode = function(charging) {
+  isCharging = charging;
+  cabinLight.color.setHex(charging ? 0x10b981 : 0x38bdf8);
+  cabinLight.intensity = charging ? 3.2 : 1.8;
+};
+
+window.playWelcomeShow = function() {
+  let flashes = 0;
+  const iv = setInterval(() => {
+    const on = (flashes % 2 === 0);
+    headBeam.intensity = on ? 3.8 : 0.0;
+    tailBeam.intensity = on ? 3.2 : 0.0;
+    flashes++;
+    if (flashes > 5) clearInterval(iv);
+  }, 260);
+};
+
+
 let blinkerMode = 0; // 0=Off, 1=Left, 2=Right, 3=Hazard
 let doorsTargetOpen = false;
 
@@ -198,6 +225,14 @@ function animate() {
   if (carSpeed > 0) {
     const spinDelta = carSpeed * 0.0045;
     wheelObjects.forEach(w => { w.rotation.x += spinDelta; });
+  }
+  if (isCharging) {
+    const p = 0.45 + Math.sin(Date.now() * 0.006) * 0.4;
+    chargeRing.material.opacity = p;
+    const sc = 1.0 + Math.sin(Date.now() * 0.004) * 0.06;
+    chargeRing.scale.set(sc, sc, 1);
+  } else {
+    chargeRing.material.opacity = 0.0;
   }
   controls.update(); renderer.render(scene, camera);
 }
