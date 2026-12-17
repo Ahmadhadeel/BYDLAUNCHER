@@ -112,7 +112,7 @@ class MainActivity : Activity(), LocationListener {
     private var winOpen = false; private var doorsOpen = false; private var lightsOn = false
     private var acOn = true; private var autoOn = true; private var frontDefrost = false; private var rearMirrorHeat = false
     private var steeringHeat = false; private var drvSeat = 0; private var pasSeat = 0; private var fanSpeed = 3
-    private var lastExecutedCmd = ""; private var radarActive = false; private var themeIdx = 0; private var weatherFetched = false; private var downX = 0f
+    private var lastExecutedCmd = ""; private var radarActive = false; private var themeIdx = 0; private var blinkerState = 0; private var weatherFetched = false; private var downX = 0f
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -269,6 +269,35 @@ class MainActivity : Activity(), LocationListener {
         scTxt.addView(TextView(this).apply { text = "كفاءة القيادة: 99%"; textSize = 14f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD })
         scTxt.addView(TextView(this).apply { text = "أداء مثالي للبطارية والمحرك"; textSize = 11f; setTextColor(Color.parseColor("#CBD5E1")) })
         scoreRow.addView(scTxt); p0.addView(scoreRow)
+
+        val extRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(0, 6, 0, 0) }
+        }
+        extRow.addView(hvacBtn("💡 أضواء") { b ->
+            lightsOn = !lightsOn; styleHvac(b, lightsOn); sync3D()
+            triggerAction(if (lightsOn) "تشغيل الأضواء الخارجية" else "إطفاء الأضواء")
+        })
+        extRow.addView(hvacBtn("⬅️") { b ->
+            blinkerState = if (blinkerState == 1) 0 else 1
+            carWeb.evaluateJavascript("setBlinker($blinkerState);", null)
+            triggerAction(if (blinkerState == 1) "غماز يسار" else "إيقاف الغماز")
+        })
+        extRow.addView(hvacBtn("⚠️") { b ->
+            blinkerState = if (blinkerState == 3) 0 else 3
+            carWeb.evaluateJavascript("setBlinker($blinkerState);", null)
+            triggerAction(if (blinkerState == 3) "تشغيل الفلشر الرباعي" else "إيقاف الفلشر")
+        })
+        extRow.addView(hvacBtn("➡️") { b ->
+            blinkerState = if (blinkerState == 2) 0 else 2
+            carWeb.evaluateJavascript("setBlinker($blinkerState);", null)
+            triggerAction(if (blinkerState == 2) "غماز يمين" else "إيقاف الغماز")
+        })
+        extRow.addView(hvacBtn("🚪 أبواب") { b ->
+            doorsOpen = !doorsOpen; styleHvac(b, doorsOpen); sync3D()
+            triggerAction(if (doorsOpen) "فتح الأبواب" else "إغلاق الأبواب")
+        })
+        p0.addView(extRow)
 
         return p0
     }
