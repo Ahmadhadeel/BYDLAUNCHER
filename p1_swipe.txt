@@ -1,0 +1,92 @@
+package com.byd.launcher
+
+import android.Manifest
+import android.app.Activity
+import android.app.AlertDialog
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.*
+import android.graphics.drawable.GradientDrawable
+import android.location.Location
+import android.location.LocationListener
+import android.location.LocationManager
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.provider.MediaStore
+import android.speech.tts.TextToSpeech
+import android.view.*
+import android.webkit.*
+import android.widget.*
+import androidx.webkit.WebViewAssetLoader
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.text.SimpleDateFormat
+import java.util.*
+import kotlin.concurrent.thread
+
+class TopCarTpmsView(context: Context) : View(context) {
+    var pressures = floatArrayOf(2.5f, 2.5f, 2.4f, 2.5f)
+    var temps = intArrayOf(38, 39, 37, 38)
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val valPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Typeface.DEFAULT_BOLD; textAlign = Paint.Align.CENTER; color = Color.parseColor("#0F172A") }
+    private val subPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; color = Color.parseColor("#64748B") }
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        val w = width.toFloat(); val h = height.toFloat()
+        if (w <= 0 || h <= 0) return
+        val cx = w / 2f; val cy = h / 2f
+        val bw = h * 0.17f; val bh = h * 0.37f
+
+        // 1. ظل ناعم تحت السيارة
+        paint.style = Paint.Style.FILL; paint.color = Color.argb(35, 15, 23, 42)
+        canvas.drawOval(RectF(cx - bw * 1.15f, cy - bh * 1.05f, cx + bw * 1.15f, cy + bh * 1.05f), paint)
+
+        // 2. هيكل BYD الانسيابي الفيروزي المطابق للصورة
+        val bodyPath = Path().apply {
+            moveTo(cx - bw * 0.65f, cy - bh)
+            quadTo(cx, cy - bh * 1.14f, cx + bw * 0.65f, cy - bh)
+            quadTo(cx + bw * 1.08f, cy - bh * 0.45f, cx + bw * 0.98f, cy)
+            quadTo(cx + bw * 1.08f, cy + bh * 0.55f, cx + bw * 0.78f, cy + bh * 0.96f)
+            quadTo(cx, cy + bh * 1.06f, cx - bw * 0.78f, cy + bh * 0.96f)
+            quadTo(cx - bw * 1.08f, cy + bh * 0.55f, cx - bw * 0.98f, cy)
+            quadTo(cx - bw * 1.08f, cy - bh * 0.45f, cx - bw * 0.65f, cy - bh)
+            close()
+        }
+        paint.shader = LinearGradient(cx - bw, cy - bh, cx + bw, cy + bh, Color.parseColor("#06B6D4"), Color.parseColor("#0284C7"), Shader.TileMode.CLAMP)
+        canvas.drawPath(bodyPath, paint); paint.shader = null
+
+        // المرايا الجانبية الفيروزية
+        paint.color = Color.parseColor("#0891B2")
+        canvas.drawOval(RectF(cx - bw * 1.28f, cy - bh * 0.32f, cx - bw * 0.94f, cy - bh * 0.18f), paint)
+        canvas.drawOval(RectF(cx + bw * 0.94f, cy - bh * 0.32f, cx + bw * 1.28f, cy - bh * 0.18f), paint)
+
+        // الزجاج الأمامي والسقف البانورامي الأسود
+        val glassPath = Path().apply {
+            moveTo(cx - bw * 0.60f, cy - bh * 0.40f)
+            quadTo(cx, cy - bh * 0.54f, cx + bw * 0.60f, cy - bh * 0.40f)
+            lineTo(cx + bw * 0.54f, cy + bh * 0.72f)
+            quadTo(cx, cy + bh * 0.82f, cx - bw * 0.54f, cy + bh * 0.72f)
+            close()
+        }
+        paint.color = Color.parseColor("#0F172A")
+        canvas.drawPath(glassPath, paint)
+
+        // 3. قراءات ضغط الإطارات + درجة حرارة كل إطار في الزوايا الأربع
+        val corners = listOf(
+            Triple(cx - bw * 1.75f, cy - bh * 0.58f, 0),
+            Triple(cx + bw * 1.75f, cy - bh * 0.58f, 1),
+            Triple(cx - bw * 1.75f, cy + bh * 0.58f, 2),
+            Triple(cx + bw * 1.75f, cy + bh * 0.58f, 3)
+        )
+        valPaint.textSize = (h * 0.075f).coerceIn(22f, 36f)
+        subPaint.textSize = (h * 0.045f).coerceIn(14f, 22f)
+        for ((tx, ty, idx) in corners) {
+            canvas.drawText(String.format(Locale.ENGLISH, "%.1f", pressures[idx]), tx, ty, valPaint)
+            canvas.drawText("${temps[idx]}°", tx, ty + subPaint.textSize * 1.35f, subPaint)
+        }
+    }
+}

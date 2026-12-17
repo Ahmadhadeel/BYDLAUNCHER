@@ -1,0 +1,62 @@
+    private fun switchToPage(idx: Int) {
+        pageFlipper.displayedChild = idx
+        pageDots.forEachIndexed { i, v -> v.background = roundBg(if (i == idx) "#0284C7" else "#CBD5E1", "#00000000", 6f) }
+    }
+
+    private fun buildPage1Tpms(): View {
+        val p1 = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        p1.addView(TopCarTpmsView(this).apply { layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f) })
+        val botBtns = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; setPadding(0, 8, 0, 0) }
+        val openWinBtn = cardActionBtn("🪟 فتح النوافذ") { _ -> winOpen = !winOpen; sync3D(); triggerAction(if (winOpen) "فتح جميع النوافذ" else "إغلاق جميع النوافذ") }
+        val ventBtn = cardActionBtn("💨 تهوية أمامية") { _ -> carWeb.evaluateJavascript("setSunroofState(1);", null); triggerAction("تهوية النوافذ الأمامية") }
+        botBtns.addView(openWinBtn); botBtns.addView(ventBtn)
+        p1.addView(botBtns)
+        return p1
+    }
+
+    private fun buildPage2Climate(): View {
+        val p2 = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL }
+        p2.addView(TextView(this).apply { text = "التحكم بالتكييف والمقصورة"; textSize = 15f; setTextColor(Color.parseColor("#0F172A")); typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER; setPadding(0, 0, 0, 10) })
+
+        val tempRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; background = roundBg("#E2E8F0", "#CBD5E1", 18f); setPadding(8, 10, 8, 10) }
+        val tVal = TextView(this).apply { text = "$cabinTemp°C"; textSize = 28f; setTextColor(Color.parseColor("#0284C7")); typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER; layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f) }
+        val mB = cardActionBtn("−") { _ -> cabinTemp = (cabinTemp - 1).coerceAtLeast(16); tVal.text = "$cabinTemp°C"; triggerAction("الحرارة $cabinTemp") }
+        val pB = cardActionBtn("+") { _ -> cabinTemp = (cabinTemp + 1).coerceAtMost(30); tVal.text = "$cabinTemp°C"; triggerAction("الحرارة $cabinTemp") }
+        tempRow.addView(mB); tempRow.addView(tVal); tempRow.addView(pB)
+        p2.addView(tempRow)
+
+        val gRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, 10, 0, 6) }
+        gRow.addView(cardActionBtn("♨️ الزجاج الأمامي") { _ -> frontDefrost = !frontDefrost; triggerAction("تدفئة الزجاج الأمامي") })
+        gRow.addView(cardActionBtn("🪞 الخلفي + المرايا") { _ -> rearMirrorHeat = !rearMirrorHeat; triggerAction("تدفئة الزجاج الخلفي والمرايا") })
+        p2.addView(gRow)
+
+        val sRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, 4, 0, 6) }
+        sRow.addView(cardActionBtn("💺 مقعد السائق") { _ -> drvSeat = (drvSeat + 1) % 3; triggerAction("تبديل تبريد وتدفئة مقعد السائق") })
+        sRow.addView(cardActionBtn("💺 مقعد الراكب") { _ -> pasSeat = (pasSeat + 1) % 3; triggerAction("تبديل تبريد وتدفئة مقعد الراكب") })
+        p2.addView(sRow)
+
+        val fRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, 4, 0, 0) }
+        fRow.addView(cardActionBtn("🎡 تدفئة المقود") { _ -> steeringHeat = !steeringHeat; triggerAction("تدفئة المقود") })
+        fRow.addView(cardActionBtn("🌀 المروحة ($fanSpeed)") { b -> fanSpeed = (fanSpeed % 7) + 1; b.text = "🌀 المروحة ($fanSpeed)"; triggerAction("سرعة المروحة $fanSpeed") })
+        p2.addView(fRow)
+        return p2
+    }
+
+    private fun buildPage3Apps(): View {
+        val p3 = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        p3.addView(TextView(this).apply { text = "التطبيقات والاختصارات"; textSize = 15f; setTextColor(Color.parseColor("#0F172A")); typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER; setPadding(0, 0, 0, 8) })
+        val pm = packageManager
+        val apps = pm.queryIntentActivities(Intent(Intent.ACTION_MAIN, null).apply { addCategory(Intent.CATEGORY_LAUNCHER) }, 0).filter { it.activityInfo.packageName != packageName }.sortedBy { it.loadLabel(pm).toString() }
+        val grid = GridView(this).apply { numColumns = 3; verticalSpacing = 14; horizontalSpacing = 10; layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f) }
+        grid.adapter = object : BaseAdapter() {
+            override fun getCount() = apps.size; override fun getItem(p: Int) = apps[p]; override fun getItemId(p: Int) = p.toLong()
+            override fun getView(p: Int, c: View?, parent: ViewGroup?): View {
+                val info = apps[p]; val box = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; background = roundBg("#E2E8F0", "#CBD5E1", 16f); setPadding(6, 8, 6, 8) }
+                box.addView(ImageView(this@MainActivity).apply { setImageDrawable(info.loadIcon(pm)); layoutParams = LinearLayout.LayoutParams(56, 56) })
+                box.addView(TextView(this@MainActivity).apply { text = info.loadLabel(pm); textSize = 11f; setTextColor(Color.parseColor("#0F172A")); gravity = Gravity.CENTER; maxLines = 1 })
+                box.setOnClickListener { pm.getLaunchIntentForPackage(info.activityInfo.packageName)?.let { startActivity(it) } }; return box
+            }
+        }
+        p3.addView(grid)
+        return p3
+    }

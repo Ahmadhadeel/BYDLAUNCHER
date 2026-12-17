@@ -1,0 +1,75 @@
+    private fun cardActionBtn(lbl: String, onClick: (TextView) -> Unit) = TextView(this).apply {
+        text = lbl; textSize = 12f; setTextColor(Color.parseColor("#0F172A")); typeface = Typeface.DEFAULT_BOLD
+        gravity = Gravity.CENTER; background = roundBg("#E2E8F0", "#CBD5E1", 16f); setPadding(8, 12, 8, 12)
+        layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { setMargins(4, 0, 4, 0) }
+        setOnClickListener { onClick(this) }
+    }
+
+    private fun roundBg(fill: String, stroke: String, rad: Float) = GradientDrawable().apply {
+        shape = GradientDrawable.RECTANGLE; cornerRadius = rad; setColor(Color.parseColor(fill)); setStroke(2, Color.parseColor(stroke))
+    }
+
+    private fun showPartControlMenu(part: String) {
+        when (part) {
+            "ROOF" -> {
+                val opts = arrayOf("☀️ فتح الستارة البانورامية", "🌑 إغلاق الستارة البانورامية", "🪟 فتح فتحة السقف بالكامل", "🔒 إغلاق فتحة السقف", "💨 تهوية فتحة السقف")
+                AlertDialog.Builder(this).setTitle("السقف البانورامي والستارة").setItems(opts) { _, w ->
+                    val lvl = when (w) { 2 -> 2; 0, 4 -> 1; else -> 0 }
+                    carWeb.evaluateJavascript("setSunroofState($lvl);", null); triggerAction(opts[w])
+                }.show()
+            }
+            "TRUNK" -> {
+                val opts = arrayOf("📦 فتح الصندوق الخلفي بالكامل", "🔒 إغلاق الصندوق الخلفي", "📐 فتح جزئي (50%)")
+                AlertDialog.Builder(this).setTitle("الصندوق الخلفي الكهربائي").setItems(opts) { _, w -> triggerAction(opts[w]) }.show()
+            }
+            else -> {
+                val winName = when (part) { "FRONT_LEFT" -> "النافذة الأمامية اليسرى"; "FRONT_RIGHT" -> "النافذة الأمامية اليمنى"; "REAR_LEFT" -> "النافذة الخلفية اليسرى"; else -> "النافذة الخلفية اليمنى" }
+                val opts = arrayOf("🪟 فتح $winName", "🔒 إغلاق $winName", "💨 تهوية $winName", "🔓 فتح جميع النوافذ", "🛡️ إغلاق جميع النوافذ")
+                AlertDialog.Builder(this).setTitle(winName).setItems(opts) { _, w ->
+                    carWeb.evaluateJavascript("setSunroofState(${if (w == 0 || w == 2 || w == 3) 1 else 0});", null); triggerAction(opts[w])
+                }.show()
+            }
+        }
+    }
+
+    private fun sync3D() { carWeb.evaluateJavascript("setCarState($winOpen, $doorsOpen, $lightsOn, $currentSpeed);", null) }
+    private fun triggerAction(msg: String) { tts?.speak(msg, TextToSpeech.QUEUE_FLUSH, null, null); sendBroadcast(Intent("com.byd.action.CONTROL").putExtra("cmd", msg)) }
+    private fun startClock() { val tf = SimpleDateFormat("HH:mm", Locale.ENGLISH); handler.post(object : Runnable { override fun run() { clockText.text = tf.format(Date()); handler.postDelayed(this, 1000) } }) }
+
+    private fun startCloudSync() {
+        val dbUrl = "https://" + "byd-remote-default-rtdb" + ".firebaseio.com"
+        thread {
+            while (true) {
+                try {
+                    val conn = URL("$dbUrl/car/command.json").openConnection() as HttpURLConnection; conn.connectTimeout = 4000
+                    val cmd = conn.inputStream.bufferedReader().readText().trim().replace(34.toChar().toString(), "")
+                    val post = URL("$dbUrl/car/status.json").openConnection() as HttpURLConnection; post.requestMethod = "PUT"; post.doOutput = true
+                    post.outputStream.write(("{\"speed\":" + currentSpeed + ",\"lat\":" + lastLat + ",\"lng\":" + lastLng + ",\"online\":true}").toByteArray()); post.responseCode
+                    handler.post {
+                        if (cmd != lastExecutedCmd) {
+                            lastExecutedCmd = cmd
+                            if (cmd != "null" && cmd.isNotEmpty()) {
+                                tts?.speak(cmd, TextToSpeech.QUEUE_FLUSH, null, null)
+                                if (cmd.contains("الحراسة")) { window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); try { startActivity(Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)) } catch (e: Exception) {} }
+                            } else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                        }
+                    }
+                } catch (e: Exception) {}; Thread.sleep(2500)
+            }
+        }
+    }
+
+    private fun setupGPS() {
+        if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) { requestPermissions(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION), 101); return }
+        val lm = getSystemService(Context.LOCATION_SERVICE) as LocationManager
+        try { (lm.getLastKnownLocation(LocationManager.GPS_PROVIDER) ?: lm.getLastKnownLocation(LocationManager.NETWORK_PROVIDER))?.let { onLocationChanged(it) }; lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 500L, 0f, this); lm.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 500L, 0f, this) } catch (e: Exception) {}
+    }
+
+    override fun onLocationChanged(loc: Location) {
+        currentSpeed = (loc.speed * 3.6).toInt(); lastLat = loc.latitude; lastLng = loc.longitude; sync3D()
+        if (!weatherFetched && lastLat != 0.0) { weatherFetched = true; thread { try { val wUrl = "https://" + "api." + "open-meteo.com" + "/v1/forecast?latitude=$lastLat&longitude=$lastLng&current_weather=true"; val temp = JSONObject(URL(wUrl).readText()).getJSONObject("current_weather").getDouble("temperature").toInt(); handler.post { outsideTemp = "$temp°"; topStatusText.text = "   188 km  •  88% ⚡  •  P R N D   |   🌍 $outsideTemp  🏠 $cabinTemp°  •  🍃 PM2.5: 12" } } catch (e: Exception) { weatherFetched = false } } }
+    }
+
+    override fun onRequestPermissionsResult(rc: Int, p: Array<out String>, gr: IntArray) { if (rc == 101 && gr.isNotEmpty() && gr[0] == PackageManager.PERMISSION_GRANTED) setupGPS() }
+    override fun onBackPressed() {}
+}
