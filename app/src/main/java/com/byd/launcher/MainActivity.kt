@@ -1051,7 +1051,7 @@ class MainActivity : Activity(), LocationListener, SensorEventListener {
         updateSmartDrivingHelpers(); sync3D()
         if (!weatherFetched && lastLat != 0.0) { weatherFetched = true; thread { try { val wUrl = "https://" + "api." + "open-meteo.com" + "/v1/forecast?latitude=$lastLat&longitude=$lastLng&current_weather=true"; val temp = JSONObject(URL(wUrl).readText()).getJSONObject("current_weather").getDouble("temperature").toInt();
                 try {
-                    val pUrl = "https://" + "https://aladhan.com" + "/v1/timings?latitude=$lastLat&longitude=$lastLng&method=4"
+                    val pUrl = "https://aladhan.com" + "/v1/timings?latitude=$lastLat&longitude=$lastLng&method=4"
                     val timings = JSONObject(URL(pUrl).readText()).getJSONObject("data").getJSONObject("timings")
                     prayerTimingsStr = "🌅 الفجر: ${timings.getString("Fajr")}\n☀️ الشروق: ${timings.getString("Sunrise")}\n🕌 الظهر: ${timings.getString("Dhuhr")}\n🌤️ العصر: ${timings.getString("Asr")}\n🌇 المغرب: ${timings.getString("Maghrib")}\n🌃 العشاء: ${timings.getString("Isha")}"
                 } catch (e: Exception) {} handler.post { outsideTemp = "$temp°"; topStatusText.text = "   188 km  •  88% ⚡  •  P R N D   |   🌍 $outsideTemp  🚘 $cabinTemp°  •  🍃 PM2.5: 12  •  🧭 شمال" } } catch (e: Exception) { weatherFetched = false } } }
