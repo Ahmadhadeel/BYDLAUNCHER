@@ -79,6 +79,14 @@ const blinkRR = new THREE.Mesh(blinkerGeo, rightBlinkerMat); blinkRR.position.se
 scene.add(blinkFL); scene.add(blinkRL); scene.add(blinkFR); scene.add(blinkRR);
 
 let doorMeshes = [];
+
+const cabinLight = new THREE.PointLight(0x38bdf8, 1.8, 3.5);
+cabinLight.position.set(0, 0.45, 0);
+scene.add(cabinLight);
+
+let wheelObjects = [];
+let isNightMode = false;
+
 let blinkerMode = 0; // 0=Off, 1=Left, 2=Right, 3=Hazard
 let doorsTargetOpen = false;
 
@@ -113,6 +121,7 @@ new THREE.GLTFLoader().load('models/car.glb', (gltf) => {
       if (mName.includes("glass1") || mName.includes("black_glass")) glassMaterials.push(child.material);
       const nLow = (child.name || "").toLowerCase();
       if (nLow.includes("door") || nLow.includes("dr_") || nLow.includes("porte")) doorMeshes.push({ mesh: child, origRotY: child.rotation.y, origPosX: child.position.x });
+      if (nLow.includes("wheel") || nLow.includes("tyre") || nLow.includes("tire") || nLow.includes("rim") || nLow.includes("disk")) wheelObjects.push(child);
     }
   });
   scene.add(carModel); updateResponsiveFraming();
@@ -144,6 +153,21 @@ window.setParkingRadar = function(active, fCm, rCm) {
   if (active) { frontArc.material.color.setHex(fCm < 40 ? 0xef4444 : (fCm < 80 ? 0xf59e0b : 0x10b981)); rearArc.material.color.setHex(rCm < 40 ? 0xef4444 : (rCm < 80 ? 0xf59e0b : 0x10b981)); }
 };
 window.setSunroofState = function(lvl) { glassMaterials.forEach(m => { m.transparent = true; m.opacity = lvl === 2 ? 0.05 : (lvl === 1 ? 0.22 : 0.65); m.needsUpdate = true; }); };
+
+window.setDriveVisualMode = function(mode) {
+  // 0=ECO (أخضر), 1=NORMAL (سماوي), 2=SPORT (أحمر رياضي)
+  const hex = mode === 0 ? 0x10b981 : (mode === 2 ? 0xef4444 : 0x38bdf8);
+  cabinLight.color.setHex(hex);
+  cabinLight.intensity = mode === 2 ? 2.8 : 1.8;
+};
+
+window.setDayNightMode = function(night) {
+  isNightMode = night;
+  hemiLight.intensity = night ? 0.65 : 1.85;
+  sun.intensity = night ? 0.75 : 2.5;
+  renderer.toneMappingExposure = night ? 1.15 : 1.45;
+};
+
 window.setBlinker = function(mode) { blinkerMode = mode; };
 window.setCarState = function(winOpen, doorsOpen, lightsOn, speed) {
   carSpeed = speed;
@@ -171,6 +195,10 @@ function animate() {
     const targetRot = doorsTargetOpen ? (d.origRotY + sign * 0.55) : d.origRotY;
     d.mesh.rotation.y += (targetRot - d.mesh.rotation.y) * 0.12;
   });
+  if (carSpeed > 0) {
+    const spinDelta = carSpeed * 0.0045;
+    wheelObjects.forEach(w => { w.rotation.x += spinDelta; });
+  }
   controls.update(); renderer.render(scene, camera);
 }
 animate();
