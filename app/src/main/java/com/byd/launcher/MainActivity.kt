@@ -241,7 +241,7 @@ class MainActivity : Activity(), LocationListener {
         statsRow.addView(statPill("Battery", "88%")); statsRow.addView(pwrBox); statsRow.addView(trpBox)
         p0.addView(statsRow)
 
-        val scoreRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; background = roundBg("#660F172A", "#33FFFFFF", 18f); setPadding(10, 8, 10, 8); layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 96).apply { setMargins(0, 10, 0, 10) } }
+        val scoreRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; background = roundBg("#660F172A", "#33FFFFFF", 18f); setPadding(10, 8, 10, 8); layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(0, 10, 0, 10) } }
         scoreRow.addView(ScoreRingView(this).apply { layoutParams = LinearLayout.LayoutParams(80, 80) })
         val scTxt = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(12, 0, 0, 0); layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f) }
         scTxt.addView(TextView(this).apply { text = "كفاءة القيادة: 99%"; textSize = 14f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD })

@@ -3,10 +3,7 @@
 <head>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
 <style>
-  body {
-    margin:0; overflow:hidden;
-    background: url('scenic_bg.jpg') center/cover no-repeat, linear-gradient(135deg, #0f172a, #1e293b);
-  }
+  body { margin:0; overflow:hidden; background: url('scenic_bg.jpg') center/cover no-repeat, #0B0F19; }
   canvas { display:block; width:100vw; height:100vh; }
 </style>
 <script src="three.min.js"></script>
@@ -17,8 +14,7 @@
 <script>
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(36, window.innerWidth/window.innerHeight, 0.1, 100);
-// وضع الكاميرا بحيث تظهر السيارة في النصف الأيمن من الشاشة بجانب البطاقات الزجاجية اليسرى
-camera.position.set(4.2, 1.35, 4.6);
+camera.position.set(4.1, 1.35, 4.5);
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
 renderer.setSize(window.innerWidth, window.innerHeight);
@@ -34,21 +30,19 @@ controls.maxPolarAngle = Math.PI / 2 - 0.03;
 controls.minDistance = 2.6;
 controls.maxDistance = 8.0;
 
-scene.add(new THREE.HemisphereLight(0xffffff, 0x334155, 1.7));
-const sun = new THREE.DirectionalLight(0xffffff, 2.4);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x334155, 1.8));
+const sun = new THREE.DirectionalLight(0xffffff, 2.5);
 sun.position.set(6, 10, 6);
 scene.add(sun);
 
-// ظل ناعم تحت السيارة على الأرض
 let carModel = null, lightMaterials = [], glassMaterials = [], carSpeed = 0;
 
-const loader = new THREE.GLTFLoader();
-loader.load('models/car.glb', (gltf) => {
+new THREE.GLTFLoader().load('models/car.glb', (gltf) => {
   carModel = gltf.scene;
   const box = new THREE.Box3().setFromObject(carModel);
   const center = box.getCenter(new THREE.Vector3());
   const size = box.getSize(new THREE.Vector3());
-  const scale = 3.8 / Math.max(size.x, size.y, size.z);
+  const scale = 3.85 / Math.max(size.x, size.y, size.z);
   carModel.scale.setScalar(scale);
   carModel.position.set(-center.x * scale, -box.min.y * scale, -center.z * scale);
   carModel.rotation.y = -0.45;
