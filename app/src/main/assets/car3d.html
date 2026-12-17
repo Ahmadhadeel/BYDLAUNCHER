@@ -92,6 +92,32 @@ window.setCarState = function(winOpen, doorsOpen, lightsOn, speed) {
   lightMaterials.forEach(m => { if (m.emissive) { m.emissive.setHex(lightsOn ? 0xffffff : 0x220000); m.emissiveIntensity = lightsOn ? 2.5 : 0.4; } });
 };
 
+
+const radarGroup = new THREE.Group();
+const frontArc = new THREE.Mesh(
+  new THREE.RingGeometry(2.1, 2.25, 32, 1, -0.5, 1.0),
+  new THREE.MeshBasicMaterial({ color: 0x10b981, side: THREE.DoubleSide, transparent: true, opacity: 0.85 })
+);
+frontArc.rotation.x = -Math.PI / 2; frontArc.rotation.z = Math.PI / 2 - 0.45; frontArc.position.y = 0.02;
+
+const rearArc = new THREE.Mesh(
+  new THREE.RingGeometry(2.1, 2.25, 32, 1, -0.5, 1.0),
+  new THREE.MeshBasicMaterial({ color: 0xf59e0b, side: THREE.DoubleSide, transparent: true, opacity: 0.85 })
+);
+rearArc.rotation.x = -Math.PI / 2; rearArc.rotation.z = -Math.PI / 2 - 0.45; rearArc.position.y = 0.02;
+
+radarGroup.add(frontArc); radarGroup.add(rearArc);
+radarGroup.visible = false;
+scene.add(radarGroup);
+
+window.setParkingRadar = function(active, frontDistCm, rearDistCm) {
+  radarGroup.visible = active;
+  if (active) {
+    frontArc.material.color.setHex(frontDistCm < 40 ? 0xef4444 : (frontDistCm < 80 ? 0xf59e0b : 0x10b981));
+    rearArc.material.color.setHex(rearDistCm < 40 ? 0xef4444 : (rearDistCm < 80 ? 0xf59e0b : 0x10b981));
+  }
+};
+
 function animate() {
   requestAnimationFrame(animate);
   if (carSpeed > 0 && carModel) carModel.position.y = Math.sin(Date.now() * 0.02) * 0.008;

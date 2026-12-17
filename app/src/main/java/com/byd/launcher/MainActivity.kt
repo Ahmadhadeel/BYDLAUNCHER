@@ -112,7 +112,7 @@ class MainActivity : Activity(), LocationListener {
     private var winOpen = false; private var doorsOpen = false; private var lightsOn = false
     private var acOn = true; private var autoOn = true; private var frontDefrost = false; private var rearMirrorHeat = false
     private var steeringHeat = false; private var drvSeat = 0; private var pasSeat = 0; private var fanSpeed = 3
-    private var lastExecutedCmd = ""; private var weatherFetched = false; private var downX = 0f
+    private var lastExecutedCmd = ""; private var radarActive = false; private var weatherFetched = false; private var downX = 0f
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -169,7 +169,18 @@ class MainActivity : Activity(), LocationListener {
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(0, 0, 10, 0) }
             setOnClickListener { launchNavigationDirect() }
         }
-        topBar.addView(clockText); topBar.addView(topStatusText); topBar.addView(camBtn); topBar.addView(adasBtn); topBar.addView(navBtn); topBar.addView(speedBadge)
+        val parkBtn = TextView(this).apply {
+            text = "📡 حساسات"; textSize = 13f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD
+            background = roundBg("#CC64748B", "#CBD5E1", 14f); setPadding(14, 6, 14, 6)
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(0, 0, 8, 0) }
+            setOnClickListener {
+                radarActive = !radarActive
+                background = roundBg(if (radarActive) "#CCEF4444" else "#CC64748B", "#FFFFFF", 14f)
+                carWeb.evaluateJavascript("setParkingRadar($radarActive, 75, 45);", null)
+                triggerAction(if (radarActive) "تفعيل حساسات الاصطفاف الأمامية والخلفية" else "إيقاف حساسات الاصطفاف")
+            }
+        }
+        topBar.addView(clockText); topBar.addView(topStatusText); topBar.addView(parkBtn); topBar.addView(camBtn); topBar.addView(adasBtn); topBar.addView(navBtn); topBar.addView(speedBadge)
 
         val contentRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f) }
         val leftGlassCard = LinearLayout(this).apply {
