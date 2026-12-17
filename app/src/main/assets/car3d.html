@@ -38,13 +38,6 @@ try {
   keyLight.position.set(5, 8, 6);
   scene.add(keyLight);
 
-  const neonRing = new THREE.Mesh(
-    new THREE.RingGeometry(2.3, 2.4, 64),
-    new THREE.MeshBasicMaterial({ color: 0xef4444, side: THREE.DoubleSide })
-  );
-  neonRing.rotation.x = -Math.PI / 2;
-  scene.add(neonRing);
-
   let carModel = null, lightMaterials = [], glassMaterials = [], carSpeed = 0;
 
   const loader = new THREE.GLTFLoader();

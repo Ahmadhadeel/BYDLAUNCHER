@@ -187,7 +187,9 @@ class MainActivity : Activity(), LocationListener {
     private var airModeIdx = 0
     private val fanBars = mutableListOf<View>()
     private val modeBtns = mutableListOf<TextView>()
-    private val airModes = listOf("🧑 وجه", "🦶 وجه+أقدام", "♨️ أمامي", "🔁 داخلي")
+    private var frontDefrost = false
+    private var rearMirrorHeat = false
+    private var airRecirc = true
     private var driverSeatState = 0 // 0=Off, 1=Cool, 2=Heat
     private var passSeatState = 0
     private var steeringHeat = false
@@ -236,125 +238,56 @@ class MainActivity : Activity(), LocationListener {
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 0.50f)
         }
 
-        // صندوق وحدة التكييف الذكية (Smart Climate Glass Cockpit)
+        // صندوق وحدة التكييف الفاخرة
         val hvacBox = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(Color.parseColor("#161B26"), Color.parseColor("#0A0D14"))).apply {
-                cornerRadius = 24f; setStroke(2, Color.parseColor("#334155"))
+            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(Color.parseColor("#11141D"), Color.parseColor("#080A0F"))).apply {
+                cornerRadius = 26f; setStroke(1, Color.parseColor("#2A3241"))
             }
             setPadding(12, 10, 12, 10)
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 0.52f).apply { setMargins(0, 6, 0, 0) }
         }
 
-        // الصف 1: شريط التحكم بالحرارة الذكي المتوهج + A/C + AUTO
-        val row1 = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            background = pillBg("#090D16", "#1E293B"); setPadding(8, 6, 8, 6)
-        }
-        val acBtn = hvacPill("A/C", true) { b -> acPower = !acPower; stylePill(b, acPower, "#0284C7"); triggerAction(if (acPower) "تشغيل التكييف" else "إطفاء التكييف") }
-        val autoBtn = hvacPill("AUTO", true) { b -> acAuto = !acAuto; stylePill(b, acAuto, "#10B981"); triggerAction(if (acAuto) "وضع التكييف التلقائي" else "وضع التكييف اليدوي") }
+        val row1 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(2, 2, 2, 6) }
+        val acBtn = cleanPill("A/C", true, "#0284C7") { b -> acPower = !acPower; setCleanStyle(b, acPower, "#0284C7"); triggerAction(if (acPower) "تشغيل التكييف" else "إطفاء التكييف") }
+        val autoBtn = cleanPill("AUTO", true, "#10B981") { b -> acAuto = !acAuto; setCleanStyle(b, acAuto, "#10B981"); triggerAction(if (acAuto) "وضع التكييف التلقائي" else "وضع التكييف اليدوي") }
 
-        val tempCluster = LinearLayout(this).apply {
+        val tempPill = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER
-            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.8f)
+            background = GradientDrawable().apply { shape = GradientDrawable.RECTANGLE; cornerRadius = 20f; setColor(Color.parseColor("#05070B")); setStroke(1, Color.parseColor("#1E293B")) }
+            setPadding(6, 2, 6, 2)
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.9f).apply { setMargins(6, 0, 6, 0) }
         }
-        val mBtn = TextView(this).apply {
-            text = "−"; textSize = 18f; setTextColor(Color.parseColor("#38BDF8")); typeface = Typeface.DEFAULT_BOLD
-            gravity = Gravity.CENTER; background = pillBg("#1E293B", "#38BDF8"); setPadding(14, 2, 14, 2)
-            setOnClickListener { cabinTemp = (cabinTemp - 1).coerceAtLeast(16); updateClimateUI() }
-        }
-        cabinTempText = TextView(this).apply {
-            text = "${cabinTemp}°"; textSize = 22f; setTextColor(Color.parseColor("#38BDF8")); typeface = Typeface.DEFAULT_BOLD
-            gravity = Gravity.CENTER; setPadding(10, 0, 10, 0)
-        }
-        val pBtn = TextView(this).apply {
-            text = "+"; textSize = 18f; setTextColor(Color.parseColor("#EF4444")); typeface = Typeface.DEFAULT_BOLD
-            gravity = Gravity.CENTER; background = pillBg("#1E293B", "#EF4444"); setPadding(14, 2, 14, 2)
-            setOnClickListener { cabinTemp = (cabinTemp + 1).coerceAtMost(30); updateClimateUI() }
-        }
-        tempCluster.addView(mBtn); tempCluster.addView(cabinTempText); tempCluster.addView(pBtn)
-        row1.addView(acBtn); row1.addView(tempCluster); row1.addView(autoBtn)
+        val mBtn = TextView(this).apply { text = "−"; textSize = 18f; setTextColor(Color.parseColor("#38BDF8")); typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER; setPadding(14, 2, 14, 2); setOnClickListener { cabinTemp = (cabinTemp - 1).coerceAtLeast(16); updateClimateUI() } }
+        cabinTempText = TextView(this).apply { text = "${cabinTemp}°"; textSize = 22f; setTextColor(Color.parseColor("#38BDF8")); typeface = Typeface.create("sans-serif-light", Typeface.BOLD); gravity = Gravity.CENTER; layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f) }
+        val pBtn = TextView(this).apply { text = "+"; textSize = 18f; setTextColor(Color.parseColor("#EF4444")); typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER; setPadding(14, 2, 14, 2); setOnClickListener { cabinTemp = (cabinTemp + 1).coerceAtMost(30); updateClimateUI() } }
+        tempPill.addView(mBtn); tempPill.addView(cabinTempText); tempPill.addView(pBtn)
+        row1.addView(acBtn); row1.addView(tempPill); row1.addView(autoBtn)
 
-        // الصف 2: شريط سرعة المروحة التفاعلي (7 أعمدة ضوئية)
-        val rowFan = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            setPadding(4, 6, 4, 4)
-        }
-        val fanDown = TextView(this).apply {
-            text = "🌀−"; textSize = 12f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD
-            background = pillBg("#1E293B", "#475569"); setPadding(10, 4, 10, 4)
-            setOnClickListener { fanLevel = (fanLevel - 1).coerceAtLeast(1); updateFanBars(); triggerAction("سرعة المروحة $fanLevel") }
-        }
-        val barsContainer = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER
-            layoutParams = LinearLayout.LayoutParams(0, 18, 1f).apply { setMargins(8, 0, 8, 0) }
-        }
+        val rowGlass = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; setPadding(0, 2, 0, 6) }
+        val frontGlassBtn = cleanPill("الزجاج الأمامي", false, "#F59E0B") { b -> frontDefrost = !frontDefrost; setCleanStyle(b, frontDefrost, "#F59E0B"); triggerAction(if (frontDefrost) "تشغيل إزالة ضباب الزجاج الأمامي" else "إيقاف تدفئة الزجاج الأمامي") }
+        val rearMirrorBtn = cleanPill("الخلفي + المرايا", false, "#F59E0B") { b -> rearMirrorHeat = !rearMirrorHeat; setCleanStyle(b, rearMirrorHeat, "#F59E0B"); triggerAction(if (rearMirrorHeat) "تشغيل تدفئة الزجاج الخلفي والمرايا" else "إيقاف تدفئة الزجاج الخلفي والمرايا") }
+        val loopBtn = cleanPill("تدوير داخلي", true, "#0284C7") { b -> airRecirc = !airRecirc; setCleanStyle(b, airRecirc, "#0284C7"); triggerAction(if (airRecirc) "تفعيل تدوير الهواء الداخلي" else "فتح تهوية الهواء الخارجي") }
+        rowGlass.addView(frontGlassBtn); rowGlass.addView(rearMirrorBtn); rowGlass.addView(loopBtn)
+
+        val rowFan = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(4, 2, 4, 6) }
+        val fanDown = TextView(this).apply { text = "FAN −"; textSize = 10f; setTextColor(Color.parseColor("#94A3B8")); typeface = Typeface.DEFAULT_BOLD; setPadding(8, 4, 8, 4); setOnClickListener { fanLevel = (fanLevel - 1).coerceAtLeast(1); updateFanBars(); triggerAction("سرعة المروحة $fanLevel") } }
+        val barsContainer = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; layoutParams = LinearLayout.LayoutParams(0, 8, 1f).apply { setMargins(6, 0, 6, 0) } }
         fanBars.clear()
         for (i in 1..7) {
-            val bar = View(this).apply {
-                background = pillBg(if (i <= fanLevel) "#38BDF8" else "#1E293B", "#334155")
-                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f).apply { setMargins(2, 0, 2, 0) }
-            }
+            val bar = View(this).apply { background = GradientDrawable().apply { cornerRadius = 6f; setColor(Color.parseColor(if (i <= fanLevel) "#38BDF8" else "#1E293B")) }; layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f).apply { setMargins(2, 0, 2, 0) } }
             fanBars.add(bar); barsContainer.addView(bar)
         }
-        val fanUp = TextView(this).apply {
-            text = "🌀+"; textSize = 12f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD
-            background = pillBg("#1E293B", "#475569"); setPadding(10, 4, 10, 4)
-            setOnClickListener { fanLevel = (fanLevel + 1).coerceAtMost(7); updateFanBars(); triggerAction("سرعة المروحة $fanLevel") }
-        }
+        val fanUp = TextView(this).apply { text = "FAN +"; textSize = 10f; setTextColor(Color.parseColor("#94A3B8")); typeface = Typeface.DEFAULT_BOLD; setPadding(8, 4, 8, 4); setOnClickListener { fanLevel = (fanLevel + 1).coerceAtMost(7); updateFanBars(); triggerAction("سرعة المروحة $fanLevel") } }
         rowFan.addView(fanDown); rowFan.addView(barsContainer); rowFan.addView(fanUp)
 
-        // الصف 3: كبسولات وضعيات الهواء الأربع المضيئة
-        val rowModes = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER
-            setPadding(0, 2, 0, 6)
-        }
-        modeBtns.clear()
-        val shortModes = listOf("🧑 وجه", "🦶 أقدام", "♨️ أمامي", "🔁 داخلي")
-        shortModes.forEachIndexed { idx, label ->
-            val mb = TextView(this).apply {
-                text = label; textSize = 10f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD
-                gravity = Gravity.CENTER; setPadding(4, 6, 4, 6)
-                background = pillBg(if (idx == airModeIdx) "#0284C7" else "#141822", if (idx == airModeIdx) "#38BDF8" else "#334155")
-                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { setMargins(2, 0, 2, 0) }
-                setOnClickListener {
-                    airModeIdx = idx
-                    modeBtns.forEachIndexed { i, v -> stylePill(v, i == airModeIdx, "#0284C7") }
-                    triggerAction("وضعية الهواء $label")
-                }
-            }
-            modeBtns.add(mb); rowModes.addView(mb)
-        }
-
-        // الصف 4: بطاقات تبريد/تدفئة المقاعد وتدفئة المقود الذكية
         val rowSeats = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
-        val drvSeatBtn = hvacPill("💺 السائق", false) { b ->
-            driverSeatState = (driverSeatState + 1) % 3
-            val (lbl, col, act) = when (driverSeatState) {
-                1 -> Triple("❄️ تبريد سائق", "#0284C7", "تشغيل تبريد مقعد السائق")
-                2 -> Triple("🔥 تدفئة سائق", "#DC2626", "تشغيل تدفئة مقعد السائق")
-                else -> Triple("💺 السائق", "#141822", "إيقاف مقعد السائق")
-            }
-            b.text = lbl; stylePill(b, driverSeatState != 0, col); triggerAction(act)
-        }
-        val steerBtn = hvacPill("🎡 المقود", false) { b ->
-            steeringHeat = !steeringHeat
-            b.text = if (steeringHeat) "🔥 المقود" else "🎡 المقود"
-            stylePill(b, steeringHeat, "#DC2626")
-            triggerAction(if (steeringHeat) "تشغيل تدفئة المقود" else "إيقاف تدفئة المقود")
-        }
-        val pasSeatBtn = hvacPill("💺 الراكب", false) { b ->
-            passSeatState = (passSeatState + 1) % 3
-            val (lbl, col, act) = when (passSeatState) {
-                1 -> Triple("❄️ تبريد راكب", "#0284C7", "تشغيل تبريد مقعد الراكب")
-                2 -> Triple("🔥 تدفئة راكب", "#DC2626", "تشغيل تدفئة مقعد الراكب")
-                else -> Triple("💺 الراكب", "#141822", "إيقاف مقعد الراكب")
-            }
-            b.text = lbl; stylePill(b, passSeatState != 0, col); triggerAction(act)
-        }
+        val drvSeatBtn = cleanPill("مقعد السائق", false, "#0284C7") { b -> driverSeatState = (driverSeatState + 1) % 3; val (lbl, col, act) = when (driverSeatState) { 1 -> Triple("تبريد السائق", "#0284C7", "تشغيل تبريد مقعد السائق"); 2 -> Triple("تدفئة السائق", "#DC2626", "تشغيل تدفئة مقعد السائق"); else -> Triple("مقعد السائق", "#161B26", "إيقاف مقعد السائق") }; b.text = lbl; setCleanStyle(b, driverSeatState != 0, col); triggerAction(act) }
+        val steerBtn = cleanPill("تدفئة المقود", false, "#DC2626") { b -> steeringHeat = !steeringHeat; setCleanStyle(b, steeringHeat, "#DC2626"); triggerAction(if (steeringHeat) "تشغيل تدفئة المقود" else "إيقاف تدفئة المقود") }
+        val pasSeatBtn = cleanPill("مقعد الراكب", false, "#0284C7") { b -> passSeatState = (passSeatState + 1) % 3; val (lbl, col, act) = when (passSeatState) { 1 -> Triple("تبريد الراكب", "#0284C7", "تشغيل تبريد مقعد الراكب"); 2 -> Triple("تدفئة الراكب", "#DC2626", "تشغيل تدفئة مقعد الراكب"); else -> Triple("مقعد الراكب", "#161B26", "إيقاف مقعد الراكب") }; b.text = lbl; setCleanStyle(b, passSeatState != 0, col); triggerAction(act) }
         rowSeats.addView(drvSeatBtn); rowSeats.addView(steerBtn); rowSeats.addView(pasSeatBtn)
 
-        hvacBox.addView(row1); hvacBox.addView(rowFan); hvacBox.addView(rowModes); hvacBox.addView(rowSeats)
+        hvacBox.addView(row1); hvacBox.addView(rowGlass); hvacBox.addView(rowFan); hvacBox.addView(rowSeats)
         leftColumn.addView(speedDial); leftColumn.addView(hvacBox)
 
         val centerBox = RelativeLayout(this).apply { layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.40f) }
@@ -530,10 +463,31 @@ class MainActivity : Activity(), LocationListener {
         btn.background = pillBg(if (active) activeColor else "#1E293B", if (active) "#F8FAFC" else "#475569")
     }
 
+
+    private fun cleanPill(label: String, active: Boolean, glowHex: String, onClick: (TextView) -> Unit): TextView {
+        return TextView(this).apply {
+            text = label; textSize = 10.5f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER; setPadding(4, 8, 4, 8)
+            setCleanStyle(this, active, glowHex)
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { setMargins(3, 0, 3, 0) }
+            setOnClickListener { onClick(this) }
+        }
+    }
+
+    private fun setCleanStyle(btn: TextView, active: Boolean, glowHex: String) {
+        val c = Color.parseColor(glowHex)
+        val fill = if (active) Color.argb(65, Color.red(c), Color.green(c), Color.blue(c)) else Color.parseColor("#131722")
+        val stroke = if (active) c else Color.parseColor("#262E3D")
+        btn.background = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE; cornerRadius = 16f; setColor(fill); setStroke(2, stroke)
+        }
+        btn.setTextColor(if (active) Color.WHITE else Color.parseColor("#94A3B8"))
+    }
+
     private fun updateFanBars() {
         fanBars.forEachIndexed { idx, view ->
             val active = (idx + 1) <= fanLevel
-            view.background = pillBg(if (active) "#38BDF8" else "#1E293B", if (active) "#7DD3FC" else "#334155")
+            view.background = GradientDrawable().apply { cornerRadius = 6f; setColor(Color.parseColor(if (active) "#38BDF8" else "#1E293B")) }
         }
     }
 
