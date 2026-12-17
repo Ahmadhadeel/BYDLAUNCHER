@@ -1,0 +1,95 @@
+package com.byd.launcher
+
+import android.Manifest
+import android.app.Activity
+import android.app.AlertDialog
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.*
+import android.graphics.drawable.GradientDrawable
+import android.location.Location
+import android.location.LocationListener
+import android.location.LocationManager
+import android.media.AudioManager
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.provider.MediaStore
+import android.speech.tts.TextToSpeech
+import android.view.*
+import android.webkit.*
+import android.widget.*
+import androidx.webkit.WebViewAssetLoader
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.text.SimpleDateFormat
+import java.util.*
+import kotlin.concurrent.thread
+import kotlin.math.min
+
+class ScoreRingView(context: Context) : View(context) {
+    var score = 99
+    private val bgP = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 10f; color = Color.parseColor("#334155") }
+    private val fgP = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 10f; strokeCap = Paint.Cap.ROUND; color = Color.parseColor("#10B981") }
+    private val txtP = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; textAlign = Paint.Align.CENTER; typeface = Typeface.DEFAULT_BOLD }
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        val s = min(width, height).toFloat(); if (s <= 0) return
+        val r = s * 0.36f; val cx = width / 2f; val cy = height / 2f + 4f
+        canvas.drawArc(RectF(cx - r, cy - r, cx + r, cy + r), 0f, 360f, false, bgP)
+        canvas.drawArc(RectF(cx - r, cy - r, cx + r, cy + r), -90f, (score / 100f) * 360f, false, fgP)
+        txtP.textSize = s * 0.28f
+        canvas.drawText(score.toString(), cx, cy + txtP.textSize * 0.35f, txtP)
+    }
+}
+
+class TopCarTpmsView(context: Context) : View(context) {
+    var pressures = floatArrayOf(2.5f, 2.5f, 2.4f, 2.5f)
+    var temps = intArrayOf(38, 39, 37, 38)
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val valPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Typeface.DEFAULT_BOLD; textAlign = Paint.Align.CENTER; color = Color.WHITE }
+    private val subPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; color = Color.parseColor("#38BDF8"); typeface = Typeface.DEFAULT_BOLD }
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        val w = width.toFloat(); val h = height.toFloat(); if (w <= 0 || h <= 0) return
+        val cx = w / 2f; val cy = h / 2f
+        val bw = h * 0.18f; val bh = h * 0.38f
+
+        // هيكل BYD Seal U الانسيابي بلون سيارتك الثلجي اللامع وسقف بانورامي أسود
+        val bodyPath = Path().apply {
+            moveTo(cx - bw * 0.65f, cy - bh); quadTo(cx, cy - bh * 1.14f, cx + bw * 0.65f, cy - bh)
+            quadTo(cx + bw * 1.08f, cy - bh * 0.45f, cx + bw * 0.98f, cy)
+            quadTo(cx + bw * 1.08f, cy + bh * 0.55f, cx + bw * 0.78f, cy + bh * 0.96f)
+            quadTo(cx, cy + bh * 1.06f, cx - bw * 0.78f, cy + bh * 0.96f)
+            quadTo(cx - bw * 1.08f, cy + bh * 0.55f, cx - bw * 0.98f, cy)
+            quadTo(cx - bw * 1.08f, cy - bh * 0.45f, cx - bw * 0.65f, cy - bh); close()
+        }
+        paint.style = Paint.Style.FILL
+        paint.shader = LinearGradient(cx - bw, cy - bh, cx + bw, cy + bh, Color.parseColor("#E0F2FE"), Color.parseColor("#7DD3FC"), Shader.TileMode.CLAMP)
+        canvas.drawPath(bodyPath, paint); paint.shader = null
+
+        // المرايا الجانبية
+        paint.color = Color.parseColor("#BAE6FD")
+        canvas.drawOval(RectF(cx - bw * 1.28f, cy - bh * 0.32f, cx - bw * 0.94f, cy - bh * 0.18f), paint)
+        canvas.drawOval(RectF(cx + bw * 0.94f, cy - bh * 0.32f, cx + bw * 1.28f, cy - bh * 0.18f), paint)
+
+        // السقف البانورامي والزجاج
+        val glassPath = Path().apply {
+            moveTo(cx - bw * 0.60f, cy - bh * 0.40f); quadTo(cx, cy - bh * 0.54f, cx + bw * 0.60f, cy - bh * 0.40f)
+            lineTo(cx + bw * 0.54f, cy + bh * 0.72f); quadTo(cx, cy + bh * 0.82f, cx - bw * 0.54f, cy + bh * 0.72f); close()
+        }
+        paint.color = Color.parseColor("#0F172A"); canvas.drawPath(glassPath, paint)
+
+        // قراءات الإطارات في الزوايا الأربع
+        val corners = listOf(Triple(cx - bw * 1.85f, cy - bh * 0.55f, 0), Triple(cx + bw * 1.85f, cy - bh * 0.55f, 1), Triple(cx - bw * 1.85f, cy + bh * 0.55f, 2), Triple(cx + bw * 1.85f, cy + bh * 0.55f, 3))
+        valPaint.textSize = (h * 0.075f).coerceIn(22f, 34f); subPaint.textSize = (h * 0.045f).coerceIn(14f, 20f)
+        for ((tx, ty, idx) in corners) {
+            canvas.drawText(String.format(Locale.ENGLISH, "%.1f", pressures[idx]), tx, ty, valPaint)
+            canvas.drawText("${temps[idx]}°", tx, ty + subPaint.textSize * 1.35f, subPaint)
+        }
+    }
+}

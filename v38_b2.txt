@@ -1,0 +1,43 @@
+    private fun switchToPage(idx: Int) {
+        pageFlipper.displayedChild = idx
+        pageTabs.forEachIndexed { i, t ->
+            t.background = roundBg(if (i == idx) "#0284C7" else "#33FFFFFF", "#00000000", 12f)
+            t.setTextColor(if (i == idx) Color.WHITE else Color.parseColor("#CBD5E1"))
+        }
+    }
+
+    private fun buildPage0KimStatus(): View {
+        val p0 = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL }
+        bigSpeedText = TextView(this).apply { text = "0"; textSize = 52f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER }
+        p0.addView(bigSpeedText)
+        p0.addView(TextView(this).apply { text = "KM/H"; textSize = 12f; setTextColor(Color.parseColor("#38BDF8")); gravity = Gravity.CENTER; setPadding(0, 0, 0, 10) })
+
+        val statsRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+        val pwrBox = statPill("Power", "0.4 kW"); powerValText = pwrBox.getChildAt(1) as TextView
+        val trpBox = statPill("Trip", "0.0 km"); tripValText = trpBox.getChildAt(1) as TextView
+        statsRow.addView(statPill("Battery", "88%")); statsRow.addView(pwrBox); statsRow.addView(trpBox)
+        p0.addView(statsRow)
+
+        val scoreRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; background = roundBg("#660F172A", "#33FFFFFF", 18f); setPadding(10, 8, 10, 8); layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 96).apply { setMargins(0, 10, 0, 10) } }
+        scoreRow.addView(ScoreRingView(this).apply { layoutParams = LinearLayout.LayoutParams(80, 80) })
+        val scTxt = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(12, 0, 0, 0); layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f) }
+        scTxt.addView(TextView(this).apply { text = "كفاءة القيادة: 99%"; textSize = 14f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD })
+        scTxt.addView(TextView(this).apply { text = "أداء مثالي للبطارية والمحرك"; textSize = 11f; setTextColor(Color.parseColor("#CBD5E1")) })
+        scoreRow.addView(scTxt); p0.addView(scoreRow)
+
+        val mediaRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; background = roundBg("#660F172A", "#33FFFFFF", 18f); setPadding(8, 8, 8, 8) }
+        mediaRow.addView(hvacBtn("⏮") { sendMediaKey(KeyEvent.KEYCODE_MEDIA_PREVIOUS) })
+        mediaRow.addView(hvacBtn("⏯ تشغيل / إيقاف", true) { sendMediaKey(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) })
+        mediaRow.addView(hvacBtn("⏭") { sendMediaKey(KeyEvent.KEYCODE_MEDIA_NEXT) })
+        p0.addView(mediaRow)
+        return p0
+    }
+
+    private fun statPill(t: String, v: String) = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; background = roundBg("#660F172A", "#33FFFFFF", 14f); setPadding(6, 8, 6, 8)
+        layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { setMargins(3, 0, 3, 0) }
+        addView(TextView(this@MainActivity).apply { text = t; textSize = 11f; setTextColor(Color.parseColor("#94A3B8")) })
+        addView(TextView(this@MainActivity).apply { text = v; textSize = 14f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD })
+    }
+
+    private fun sendMediaKey(code: Int) { val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager; val t = SystemClock.uptimeMillis(); am.dispatchMediaKeyEvent(KeyEvent(t, t, KeyEvent.ACTION_DOWN, code, 0)); am.dispatchMediaKeyEvent(KeyEvent(t, t, KeyEvent.ACTION_UP, code, 0)) }

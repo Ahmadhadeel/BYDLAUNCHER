@@ -11,9 +11,11 @@ import android.graphics.drawable.GradientDrawable
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
+import android.media.AudioManager
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.MediaStore
 import android.speech.tts.TextToSpeech
 import android.view.*
@@ -26,17 +28,86 @@ import java.net.URL
 import java.text.SimpleDateFormat
 import java.util.*
 import kotlin.concurrent.thread
+import kotlin.math.min
+
+class ScoreRingView(context: Context) : View(context) {
+    var score = 99
+    private val bgP = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 10f; color = Color.parseColor("#334155") }
+    private val fgP = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 10f; strokeCap = Paint.Cap.ROUND; color = Color.parseColor("#10B981") }
+    private val txtP = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; textAlign = Paint.Align.CENTER; typeface = Typeface.DEFAULT_BOLD }
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        val s = min(width, height).toFloat(); if (s <= 0) return
+        val r = s * 0.36f; val cx = width / 2f; val cy = height / 2f + 4f
+        canvas.drawArc(RectF(cx - r, cy - r, cx + r, cy + r), 0f, 360f, false, bgP)
+        canvas.drawArc(RectF(cx - r, cy - r, cx + r, cy + r), -90f, (score / 100f) * 360f, false, fgP)
+        txtP.textSize = s * 0.28f
+        canvas.drawText(score.toString(), cx, cy + txtP.textSize * 0.35f, txtP)
+    }
+}
+
+class TopCarTpmsView(context: Context) : View(context) {
+    var pressures = floatArrayOf(2.5f, 2.5f, 2.4f, 2.5f)
+    var temps = intArrayOf(38, 39, 37, 38)
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val valPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Typeface.DEFAULT_BOLD; textAlign = Paint.Align.CENTER; color = Color.WHITE }
+    private val subPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; color = Color.parseColor("#38BDF8"); typeface = Typeface.DEFAULT_BOLD }
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        val w = width.toFloat(); val h = height.toFloat(); if (w <= 0 || h <= 0) return
+        val cx = w / 2f; val cy = h / 2f
+        val bw = h * 0.18f; val bh = h * 0.38f
+
+        // هيكل BYD Seal U الانسيابي بلون سيارتك الثلجي اللامع وسقف بانورامي أسود
+        val bodyPath = Path().apply {
+            moveTo(cx - bw * 0.65f, cy - bh); quadTo(cx, cy - bh * 1.14f, cx + bw * 0.65f, cy - bh)
+            quadTo(cx + bw * 1.08f, cy - bh * 0.45f, cx + bw * 0.98f, cy)
+            quadTo(cx + bw * 1.08f, cy + bh * 0.55f, cx + bw * 0.78f, cy + bh * 0.96f)
+            quadTo(cx, cy + bh * 1.06f, cx - bw * 0.78f, cy + bh * 0.96f)
+            quadTo(cx - bw * 1.08f, cy + bh * 0.55f, cx - bw * 0.98f, cy)
+            quadTo(cx - bw * 1.08f, cy - bh * 0.45f, cx - bw * 0.65f, cy - bh); close()
+        }
+        paint.style = Paint.Style.FILL
+        paint.shader = LinearGradient(cx - bw, cy - bh, cx + bw, cy + bh, Color.parseColor("#E0F2FE"), Color.parseColor("#7DD3FC"), Shader.TileMode.CLAMP)
+        canvas.drawPath(bodyPath, paint); paint.shader = null
+
+        // المرايا الجانبية
+        paint.color = Color.parseColor("#BAE6FD")
+        canvas.drawOval(RectF(cx - bw * 1.28f, cy - bh * 0.32f, cx - bw * 0.94f, cy - bh * 0.18f), paint)
+        canvas.drawOval(RectF(cx + bw * 0.94f, cy - bh * 0.32f, cx + bw * 1.28f, cy - bh * 0.18f), paint)
+
+        // السقف البانورامي والزجاج
+        val glassPath = Path().apply {
+            moveTo(cx - bw * 0.60f, cy - bh * 0.40f); quadTo(cx, cy - bh * 0.54f, cx + bw * 0.60f, cy - bh * 0.40f)
+            lineTo(cx + bw * 0.54f, cy + bh * 0.72f); quadTo(cx, cy + bh * 0.82f, cx - bw * 0.54f, cy + bh * 0.72f); close()
+        }
+        paint.color = Color.parseColor("#0F172A"); canvas.drawPath(glassPath, paint)
+
+        // قراءات الإطارات في الزوايا الأربع
+        val corners = listOf(Triple(cx - bw * 1.85f, cy - bh * 0.55f, 0), Triple(cx + bw * 1.85f, cy - bh * 0.55f, 1), Triple(cx - bw * 1.85f, cy + bh * 0.55f, 2), Triple(cx + bw * 1.85f, cy + bh * 0.55f, 3))
+        valPaint.textSize = (h * 0.075f).coerceIn(22f, 34f); subPaint.textSize = (h * 0.045f).coerceIn(14f, 20f)
+        for ((tx, ty, idx) in corners) {
+            canvas.drawText(String.format(Locale.ENGLISH, "%.1f", pressures[idx]), tx, ty, valPaint)
+            canvas.drawText("${temps[idx]}°", tx, ty + subPaint.textSize * 1.35f, subPaint)
+        }
+    }
+}
 
 class MainActivity : Activity(), LocationListener {
     private lateinit var carWeb: WebView
     private lateinit var clockText: TextView
     private lateinit var topStatusText: TextView
     private lateinit var speedBadge: TextView
+    private lateinit var bigSpeedText: TextView
+    private lateinit var powerValText: TextView
+    private lateinit var tripValText: TextView
     private lateinit var pageFlipper: ViewFlipper
     private val pageTabs = mutableListOf<TextView>()
     private var tts: TextToSpeech? = null
     private val handler = Handler(Looper.getMainLooper())
     private var lastLat = 0.0; private var lastLng = 0.0; private var currentSpeed = 0
+    private var tripKm = 0.0; private var lastLoc: Location? = null
     private var cabinTemp = 24; private var outsideTemp = "29°"
     private var winOpen = false; private var doorsOpen = false; private var lightsOn = false
     private var acOn = true; private var autoOn = true; private var frontDefrost = false; private var rearMirrorHeat = false
@@ -50,7 +121,6 @@ class MainActivity : Activity(), LocationListener {
 
         val root = FrameLayout(this)
         val assetLoader = WebViewAssetLoader.Builder().addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this)).build()
-
         carWeb = WebView(this).apply {
             layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
             settings.javaScriptEnabled = true; settings.domStorageEnabled = true
@@ -64,6 +134,7 @@ class MainActivity : Activity(), LocationListener {
             loadUrl("https://" + "appassets.androidplatform.net" + "/assets/car3d.html")
         }
         root.addView(carWeb)
+
         val overlay = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; setPadding(18, 12, 18, 14)
             layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
@@ -83,22 +154,21 @@ class MainActivity : Activity(), LocationListener {
         topBar.addView(clockText); topBar.addView(topStatusText); topBar.addView(speedBadge)
 
         val contentRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f) }
-
         val leftGlassCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = roundBg("#990F172A", "#66FFFFFF", 28f)
-            setPadding(12, 10, 12, 12)
-            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.36f)
+            setPadding(10, 10, 10, 12)
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.37f)
         }
 
         val tabsRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; setPadding(0, 0, 0, 8) }
         pageTabs.clear()
-        listOf("🛞 الإطارات", "❄️ التكييف", "⊞ التطبيقات").forEachIndexed { idx, title ->
+        listOf("🚘 الحالة", "🛞 الإطارات", "❄️ التكييف", "⊞ التطبيقات").forEachIndexed { idx, title ->
             val tab = TextView(this).apply {
-                text = title; textSize = 11.5f; typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER; setPadding(6, 8, 6, 8)
+                text = title; textSize = 10.5f; typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER; setPadding(4, 8, 4, 8)
                 setTextColor(if (idx == 0) Color.WHITE else Color.parseColor("#CBD5E1"))
-                background = roundBg(if (idx == 0) "#0284C7" else "#33FFFFFF", "#00000000", 14f)
-                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { setMargins(3, 0, 3, 0) }
+                background = roundBg(if (idx == 0) "#0284C7" else "#33FFFFFF", "#00000000", 12f)
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { setMargins(2, 0, 2, 0) }
                 setOnClickListener { switchToPage(idx) }
             }
             pageTabs.add(tab); tabsRow.addView(tab)
@@ -111,67 +181,71 @@ class MainActivity : Activity(), LocationListener {
                     MotionEvent.ACTION_DOWN -> downX = ev.x
                     MotionEvent.ACTION_UP -> {
                         val diff = ev.x - downX
-                        if (diff < -70) { switchToPage((displayedChild + 1) % 3); return true }
-                        if (diff > 70) { switchToPage((displayedChild + 2) % 3); return true }
+                        if (diff < -70) { switchToPage((displayedChild + 1) % 4); return true }
+                        if (diff > 70) { switchToPage((displayedChild + 3) % 4); return true }
                     }
                 }
                 return super.dispatchTouchEvent(ev)
             }
         }.apply { layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f) }
 
-        pageFlipper.addView(buildPage1Tpms(assetLoader))
+        pageFlipper.addView(buildPage0KimStatus())
+        pageFlipper.addView(TopCarTpmsView(this))
         pageFlipper.addView(buildPage2OriginalBydHvac())
         pageFlipper.addView(buildPage3Apps())
         leftGlassCard.addView(pageFlipper)
 
         contentRow.addView(leftGlassCard)
-        contentRow.addView(View(this).apply { layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.64f) })
+        contentRow.addView(View(this).apply { layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.63f) })
 
         overlay.addView(topBar); overlay.addView(contentRow)
-        root.addView(overlay)
-        setContentView(root)
+        root.addView(overlay); setContentView(root)
         startClock(); setupGPS(); startCloudSync()
     }
+
     private fun switchToPage(idx: Int) {
         pageFlipper.displayedChild = idx
         pageTabs.forEachIndexed { i, t ->
-            t.background = roundBg(if (i == idx) "#0284C7" else "#33FFFFFF", "#00000000", 14f)
+            t.background = roundBg(if (i == idx) "#0284C7" else "#33FFFFFF", "#00000000", 12f)
             t.setTextColor(if (i == idx) Color.WHITE else Color.parseColor("#CBD5E1"))
         }
     }
 
-    private fun buildPage1Tpms(assetLoader: WebViewAssetLoader): View {
-        val box = RelativeLayout(this)
-        val topCarWeb = WebView(this).apply {
-            layoutParams = RelativeLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-            setBackgroundColor(Color.TRANSPARENT)
-            settings.javaScriptEnabled = true
-            webViewClient = object : WebViewClient() {
-                override fun shouldInterceptRequest(v: WebView, req: WebResourceRequest) = assetLoader.shouldInterceptRequest(req.url)
-            }
-            loadUrl("https://" + "appassets.androidplatform.net" + "/assets/top_car.html")
-        }
-        box.addView(topCarWeb)
+    private fun buildPage0KimStatus(): View {
+        val p0 = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL }
+        bigSpeedText = TextView(this).apply { text = "0"; textSize = 52f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER }
+        p0.addView(bigSpeedText)
+        p0.addView(TextView(this).apply { text = "KM/H"; textSize = 12f; setTextColor(Color.parseColor("#38BDF8")); gravity = Gravity.CENTER; setPadding(0, 0, 0, 10) })
 
-        fun cornerTag(psi: String, temp: String, alignTop: Boolean, alignLeft: Boolean): LinearLayout {
-            return LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
-                background = roundBg("#800F172A", "#44FFFFFF", 16f); setPadding(14, 8, 14, 8)
-                layoutParams = RelativeLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                    addRule(if (alignTop) RelativeLayout.ALIGN_PARENT_TOP else RelativeLayout.ALIGN_PARENT_BOTTOM)
-                    addRule(if (alignLeft) RelativeLayout.ALIGN_PARENT_LEFT else RelativeLayout.ALIGN_PARENT_RIGHT)
-                    setMargins(8, 28, 8, 28)
-                }
-                addView(TextView(this@MainActivity).apply { text = psi; textSize = 22f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD })
-                addView(TextView(this@MainActivity).apply { text = temp; textSize = 13f; setTextColor(Color.parseColor("#38BDF8")); typeface = Typeface.DEFAULT_BOLD })
-            }
-        }
-        box.addView(cornerTag("2.5", "38°", true, true))
-        box.addView(cornerTag("2.5", "39°", true, false))
-        box.addView(cornerTag("2.4", "37°", false, true))
-        box.addView(cornerTag("2.5", "38°", false, false))
-        return box
+        val statsRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+        val pwrBox = statPill("Power", "0.4 kW"); powerValText = pwrBox.getChildAt(1) as TextView
+        val trpBox = statPill("Trip", "0.0 km"); tripValText = trpBox.getChildAt(1) as TextView
+        statsRow.addView(statPill("Battery", "88%")); statsRow.addView(pwrBox); statsRow.addView(trpBox)
+        p0.addView(statsRow)
+
+        val scoreRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; background = roundBg("#660F172A", "#33FFFFFF", 18f); setPadding(10, 8, 10, 8); layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 96).apply { setMargins(0, 10, 0, 10) } }
+        scoreRow.addView(ScoreRingView(this).apply { layoutParams = LinearLayout.LayoutParams(80, 80) })
+        val scTxt = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(12, 0, 0, 0); layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f) }
+        scTxt.addView(TextView(this).apply { text = "كفاءة القيادة: 99%"; textSize = 14f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD })
+        scTxt.addView(TextView(this).apply { text = "أداء مثالي للبطارية والمحرك"; textSize = 11f; setTextColor(Color.parseColor("#CBD5E1")) })
+        scoreRow.addView(scTxt); p0.addView(scoreRow)
+
+        val mediaRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; background = roundBg("#660F172A", "#33FFFFFF", 18f); setPadding(8, 8, 8, 8) }
+        mediaRow.addView(hvacBtn("⏮") { sendMediaKey(KeyEvent.KEYCODE_MEDIA_PREVIOUS) })
+        mediaRow.addView(hvacBtn("⏯ تشغيل / إيقاف", true) { sendMediaKey(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) })
+        mediaRow.addView(hvacBtn("⏭") { sendMediaKey(KeyEvent.KEYCODE_MEDIA_NEXT) })
+        p0.addView(mediaRow)
+        return p0
     }
+
+    private fun statPill(t: String, v: String) = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; background = roundBg("#660F172A", "#33FFFFFF", 14f); setPadding(6, 8, 6, 8)
+        layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { setMargins(3, 0, 3, 0) }
+        addView(TextView(this@MainActivity).apply { text = t; textSize = 11f; setTextColor(Color.parseColor("#94A3B8")) })
+        addView(TextView(this@MainActivity).apply { text = v; textSize = 14f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD })
+    }
+
+    private fun sendMediaKey(code: Int) { val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager; val t = SystemClock.uptimeMillis(); am.dispatchMediaKeyEvent(KeyEvent(t, t, KeyEvent.ACTION_DOWN, code, 0)); am.dispatchMediaKeyEvent(KeyEvent(t, t, KeyEvent.ACTION_UP, code, 0)) }
 
     private fun buildPage2OriginalBydHvac(): View {
         val p2 = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL; setPadding(4, 4, 4, 4) }
@@ -207,6 +281,7 @@ class MainActivity : Activity(), LocationListener {
         p2.addView(r4)
         return p2
     }
+
     private fun buildPage3Apps(): View {
         val pm = packageManager
         val apps = pm.queryIntentActivities(Intent(Intent.ACTION_MAIN, null).apply { addCategory(Intent.CATEGORY_LAUNCHER) }, 0).filter { it.activityInfo.packageName != packageName }.sortedBy { it.loadLabel(pm).toString() }
@@ -291,7 +366,7 @@ class MainActivity : Activity(), LocationListener {
 
     override fun onLocationChanged(loc: Location) {
         currentSpeed = (loc.speed * 3.6).toInt(); lastLat = loc.latitude; lastLng = loc.longitude
-        speedBadge.text = "$currentSpeed KM/H"; sync3D()
+        speedBadge.text = "$currentSpeed KM/H"; bigSpeedText.text = "$currentSpeed"; powerValText.text = String.format(Locale.ENGLISH, "%.1f kW", if (currentSpeed == 0) 0.4 else currentSpeed * 0.28); sync3D()
         if (!weatherFetched && lastLat != 0.0) { weatherFetched = true; thread { try { val wUrl = "https://" + "api." + "open-meteo.com" + "/v1/forecast?latitude=$lastLat&longitude=$lastLng&current_weather=true"; val temp = JSONObject(URL(wUrl).readText()).getJSONObject("current_weather").getDouble("temperature").toInt(); handler.post { outsideTemp = "$temp°"; topStatusText.text = "   188 km  •  88% ⚡  •  P R N D   |   🌍 $outsideTemp  🏠 $cabinTemp°  •  🍃 PM2.5: 12  •  🧭 شمال" } } catch (e: Exception) { weatherFetched = false } } }
     }
 
