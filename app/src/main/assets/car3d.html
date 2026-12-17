@@ -3,120 +3,92 @@
 <head>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
 <style>
-  body { margin:0; overflow:hidden; background:radial-gradient(circle at center, #111827 0%, #050508 85%); }
+  body { margin:0; overflow:hidden; background:#050508; }
   canvas { display:block; width:100vw; height:100vh; }
+  #msg { position:absolute; top:12px; width:100%; text-align:center; color:#EF4444; font-family:sans-serif; font-size:13px; font-weight:bold; pointer-events:none; }
 </style>
 <script src="three.min.js"></script>
 <script src="OrbitControls.js"></script>
 <script src="GLTFLoader.js"></script>
 </head>
 <body>
+<div id="msg">جاري تجهيز استوديو الـ 3D...</div>
 <script>
-const scene = new THREE.Scene();
+const msgEl = document.getElementById('msg');
+try {
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(38, window.innerWidth/window.innerHeight, 0.1, 100);
+  camera.position.set(3.6, 1.45, 4.1);
 
-const camera = new THREE.PerspectiveCamera(38, window.innerWidth/window.innerHeight, 0.1, 100);
-camera.position.set(3.6, 1.45, 4.1);
+  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.4;
+  document.body.appendChild(renderer.domElement);
 
-const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.45;
-renderer.outputEncoding = THREE.sRGBEncoding;
-document.body.appendChild(renderer.domElement);
+  const controls = new THREE.OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+  controls.maxPolarAngle = Math.PI / 2 - 0.04;
+  controls.autoRotate = true;
+  controls.autoRotateSpeed = 0.8;
 
-const controls = new THREE.OrbitControls(camera, renderer.domElement);
-controls.enableDamping = true;
-controls.dampingFactor = 0.05;
-controls.maxPolarAngle = Math.PI / 2 - 0.04;
-controls.minDistance = 2.4;
-controls.maxDistance = 7.5;
-controls.autoRotate = true;
-controls.autoRotateSpeed = 0.8;
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x1e293b, 1.5));
+  const keyLight = new THREE.DirectionalLight(0xffffff, 2.2);
+  keyLight.position.set(5, 8, 6);
+  scene.add(keyLight);
 
-// إضاءة استوديو سيارات ثلاثية النقاط (3-Point Studio Lighting)
-scene.add(new THREE.HemisphereLight(0xffffff, 0x1e293b, 1.4));
-const keyLight = new THREE.DirectionalLight(0xffffff, 2.2);
-keyLight.position.set(5, 8, 6);
-scene.add(keyLight);
+  const neonRing = new THREE.Mesh(
+    new THREE.RingGeometry(2.3, 2.4, 64),
+    new THREE.MeshBasicMaterial({ color: 0xef4444, side: THREE.DoubleSide })
+  );
+  neonRing.rotation.x = -Math.PI / 2;
+  scene.add(neonRing);
 
-const fillLight = new THREE.DirectionalLight(0x38bdf8, 1.1);
-fillLight.position.set(-6, 4, -4);
-scene.add(fillLight);
+  let carModel = null, lightMaterials = [], glassMaterials = [], carSpeed = 0;
 
-const redAccent = new THREE.PointLight(0xef4444, 2.0, 9);
-redAccent.position.set(0, 0.6, -3.2);
-scene.add(redAccent);
+  const loader = new THREE.GLTFLoader();
+  loader.load('models/car.glb', (gltf) => {
+    msgEl.style.display = 'none';
+    carModel = gltf.scene;
+    const box = new THREE.Box3().setFromObject(carModel);
+    const center = box.getCenter(new THREE.Vector3());
+    const size = box.getSize(new THREE.Vector3());
+    const scale = 4.1 / Math.max(size.x, size.y, size.z);
+    carModel.scale.setScalar(scale);
+    carModel.position.set(-center.x * scale, -box.min.y * scale, -center.z * scale);
 
-// منصة عرض دائرية مضيئة تحت السيارة (Showroom Turntable)
-const platform = new THREE.Mesh(
-  new THREE.CylinderGeometry(2.35, 2.45, 0.06, 64),
-  new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.8, roughness: 0.25 })
-);
-platform.position.y = -0.03;
-scene.add(platform);
-
-const neonRing = new THREE.Mesh(
-  new THREE.RingGeometry(2.36, 2.43, 64),
-  new THREE.MeshBasicMaterial({ color: 0xef4444, side: THREE.DoubleSide })
-);
-neonRing.rotation.x = -Math.PI / 2;
-neonRing.position.y = 0.005;
-scene.add(neonRing);
-
-let carModel = null;
-let wheelMeshes = [];
-let lightMaterials = [];
-let glassMaterials = [];
-
-const loader = new THREE.GLTFLoader();
-loader.load('models/car.glb', (gltf) => { console.log('GLB_LOADED');
-  carModel = gltf.scene;
-  const box = new THREE.Box3().setFromObject(carModel);
-  const center = box.getCenter(new THREE.Vector3());
-  const size = box.getSize(new THREE.Vector3());
-  const maxDim = Math.max(size.x, size.y, size.z);
-  const scale = 4.1 / maxDim;
-
-  carModel.scale.setScalar(scale);
-  carModel.position.x = -center.x * scale;
-  carModel.position.z = -center.z * scale;
-  carModel.position.y = -box.min.y * scale;
-
-  carModel.traverse((child) => {
-    if (child.isMesh) {
-      const name = (child.name || "").toLowerCase();
-      const matName = (child.material && child.material.name ? child.material.name : "").toLowerCase();
-      if (name.includes("tyre") || name.includes("rim") || name.includes("disk")) wheelMeshes.push(child);
-      if (matName.includes("emiss") || matName.includes("tail_light") || matName.includes("hl_map")) lightMaterials.push(child.material);
-      if (matName.includes("glass1") || matName.includes("black_glass")) glassMaterials.push(child.material);
-    }
+    carModel.traverse((child) => {
+      if (child.isMesh && child.material) {
+        const mName = (child.material.name || "").toLowerCase();
+        if (mName.includes("emiss") || mName.includes("tail_light") || mName.includes("hl_map")) lightMaterials.push(child.material);
+        if (mName.includes("glass1") || mName.includes("black_glass")) glassMaterials.push(child.material);
+      }
+    });
+    scene.add(carModel);
+  }, (xhr) => {
+    if (xhr.total > 0) msgEl.innerText = "تحميل BYD Seal U 3D: " + Math.round((xhr.loaded / xhr.total) * 100) + "%";
+  }, (err) => {
+    msgEl.innerText = "خطأ في تحميل المجسم: " + err;
   });
-  scene.add(carModel);
-});
 
-let carSpeed = 0;
-function setCarState(winOpen, doorsOpen, lightsOn, speed) {
-  carSpeed = speed;
-  controls.autoRotate = (speed === 0);
-  glassMaterials.forEach(m => { m.transparent = true; m.opacity = winOpen ? 0.08 : 0.42; m.needsUpdate = true; });
-  lightMaterials.forEach(m => {
-    if (m.emissive) {
-      m.emissive.setHex(lightsOn ? 0xffffff : 0x220000);
-      m.emissiveIntensity = lightsOn ? 2.5 : 0.4;
-    }
-  });
-}
+  window.setCarState = function(winOpen, doorsOpen, lightsOn, speed) {
+    carSpeed = speed;
+    controls.autoRotate = (speed === 0);
+    glassMaterials.forEach(m => { m.transparent = true; m.opacity = winOpen ? 0.08 : 0.45; m.needsUpdate = true; });
+    lightMaterials.forEach(m => { if (m.emissive) { m.emissive.setHex(lightsOn ? 0xffffff : 0x220000); m.emissiveIntensity = lightsOn ? 2.5 : 0.4; } });
+  };
 
-function animate() {
-  requestAnimationFrame(animate);
-  if (carSpeed > 0 && carModel) {
-    carModel.position.y = Math.sin(Date.now() * 0.02) * 0.008;
+  function animate() {
+    requestAnimationFrame(animate);
+    if (carSpeed > 0 && carModel) carModel.position.y = Math.sin(Date.now() * 0.02) * 0.008;
+    controls.update();
+    renderer.render(scene, camera);
   }
-  controls.update();
-  renderer.render(scene, camera);
+  animate();
+} catch (e) {
+  msgEl.innerText = "خطأ محرك 3D: " + e.message;
 }
-animate();
 </script>
 </body>
 </html>
