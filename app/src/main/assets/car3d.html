@@ -46,7 +46,7 @@ const shadowMesh = new THREE.Mesh(
   new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(sc), transparent: true, depthWrite: false })
 );
 shadowMesh.rotation.x = -Math.PI / 2;
-shadowMesh.position.y = 0.002;
+shadowMesh.position.y = -0.405;
 scene.add(shadowMesh);
 
 const radarGroup = new THREE.Group();
@@ -54,7 +54,8 @@ const frontArc = new THREE.Mesh(new THREE.RingGeometry(1.75, 1.9, 32, 1, -0.5, 1
 frontArc.rotation.x = -Math.PI / 2; frontArc.rotation.z = Math.PI / 2 - 0.45; frontArc.position.y = 0.02;
 const rearArc = new THREE.Mesh(new THREE.RingGeometry(1.75, 1.9, 32, 1, -0.5, 1.0), new THREE.MeshBasicMaterial({ color: 0xf59e0b, side: THREE.DoubleSide, transparent: true, opacity: 0.85 }));
 rearArc.rotation.x = -Math.PI / 2; rearArc.rotation.z = -Math.PI / 2 - 0.45; rearArc.position.y = 0.02;
-radarGroup.add(frontArc); radarGroup.add(rearArc); radarGroup.visible = false; scene.add(radarGroup);
+radarGroup.add(frontArc); radarGroup.add(rearArc); radarGroup.position.y = -0.39;
+radarGroup.visible = false; scene.add(radarGroup);
 
 let carModel = null, lightMaterials = [], glassMaterials = [], carSpeed = 0;
 
@@ -65,7 +66,7 @@ function updateResponsiveFraming() {
   controls.minDistance = dist * 0.75; controls.maxDistance = dist * 1.45;
   camera.setViewOffset(w, h, -w * 0.185, 0, w, h);
   camera.position.set(dist * 0.72, dist * 0.25, dist * 0.72);
-  controls.target.set(0, 0.36, 0); controls.update();
+  controls.target.set(0, 0.15, 0); controls.update();
 }
 window.addEventListener('resize', updateResponsiveFraming);
 updateResponsiveFraming();
@@ -77,7 +78,7 @@ new THREE.GLTFLoader().load('models/car.glb', (gltf) => {
   const size = box.getSize(new THREE.Vector3());
   const scale = 3.1 / Math.max(size.x, size.y, size.z);
   carModel.scale.setScalar(scale);
-  carModel.position.set(-center.x * scale, -box.min.y * scale - 0.015, -center.z * scale);
+  carModel.position.set(-center.x * scale, -box.min.y * scale - 0.42, -center.z * scale);
   carModel.rotation.y = -0.55;
   shadowMesh.rotation.z = -0.55;
   carModel.traverse(c => { c.frustumCulled = false; });
