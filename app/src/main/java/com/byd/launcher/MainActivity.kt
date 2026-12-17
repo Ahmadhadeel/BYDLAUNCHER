@@ -1049,12 +1049,21 @@ class MainActivity : Activity(), LocationListener, SensorEventListener {
             speedBadge.background = roundBg("#CC0F172A", "#38BDF8", 16f)
         }
         updateSmartDrivingHelpers(); sync3D()
-        if (!weatherFetched && lastLat != 0.0) { weatherFetched = true; thread { try { val wUrl = "https://" + "api." + "open-meteo.com" + "/v1/forecast?latitude=$lastLat&longitude=$lastLng&current_weather=true"; val temp = JSONObject(URL(wUrl).readText()).getJSONObject("current_weather").getDouble("temperature").toInt();
+        if (!weatherFetched && lastLat != 0.0) {
+            weatherFetched = true
+            thread {
                 try {
-                    val pUrl = "https://aladhan.com" + "/v1/timings?latitude=$lastLat&longitude=$lastLng&method=4"
+                    val wUrl = "https://" + "api." + "open-meteo.com" + "/v1/forecast?latitude=$lastLat&longitude=$lastLng&current_weather=true"
+                    val temp = JSONObject(URL(wUrl).readText()).getJSONObject("current_weather").getDouble("temperature").toInt()
+                    handler.post { outsideTemp = "$temp°"; topStatusText.text = "   188 km  •  88% ⚡  •  P R N D   |   🌍 $outsideTemp  🚘 $cabinTemp°  •  🍃 PM2.5: 12  •  🧭 شمال" }
+                } catch (e: Exception) { weatherFetched = false }
+                try {
+                    val pUrl = "https://aladhan.com"
                     val timings = JSONObject(URL(pUrl).readText()).getJSONObject("data").getJSONObject("timings")
-                    prayerTimingsStr = "🌅 الفجر: ${timings.getString("Fajr")}\n☀️ الشروق: ${timings.getString("Sunrise")}\n🕌 الظهر: ${timings.getString("Dhuhr")}\n🌤️ العصر: ${timings.getString("Asr")}\n🌇 المغرب: ${timings.getString("Maghrib")}\n🌃 العشاء: ${timings.getString("Isha")}"
-                } catch (e: Exception) {} handler.post { outsideTemp = "$temp°"; topStatusText.text = "   188 km  •  88% ⚡  •  P R N D   |   🌍 $outsideTemp  🚘 $cabinTemp°  •  🍃 PM2.5: 12  •  🧭 شمال" } } catch (e: Exception) { weatherFetched = false } } }
+                    prayerTimingsStr = "🌅 الفجر: " + timings.getString("Fajr") + "\n☀️ الشروق: " + timings.getString("Sunrise") + "\n🕌 الظهر: " + timings.getString("Dhuhr") + "\n🌤️ العصر: " + timings.getString("Asr") + "\n🌇 المغرب: " + timings.getString("Maghrib") + "\n🌃 العشاء: " + timings.getString("Isha")
+                } catch (e: Exception) {}
+            }
+        }
     }
 
     override fun onRequestPermissionsResult(rc: Int, p: Array<out String>, gr: IntArray) { if (rc == 101 && gr.isNotEmpty() && gr[0] == PackageManager.PERMISSION_GRANTED) setupGPS() }
