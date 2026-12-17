@@ -20,6 +20,10 @@ import android.view.*
 import android.widget.*
 import android.webkit.WebView
 import android.webkit.WebSettings
+import android.webkit.WebViewClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import androidx.webkit.WebViewAssetLoader
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
@@ -98,15 +102,20 @@ class MainActivity : Activity(), LocationListener {
         speedDial = RedDialView(this, false).apply { layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.28f) }
 
         val centerBox = RelativeLayout(this).apply { layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.44f) }
+        val assetLoader = WebViewAssetLoader.Builder()
+            .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
+            .build()
         carWeb = WebView(this).apply {
             layoutParams = RelativeLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
             setBackgroundColor(Color.parseColor("#050508"))
             settings.javaScriptEnabled = true
-            settings.allowFileAccess = true
-            settings.allowFileAccessFromFileURLs = true
-            settings.allowUniversalAccessFromFileURLs = true
             settings.domStorageEnabled = true
-            loadUrl("file:///android_asset/car3d.html")
+            webViewClient = object : WebViewClient() {
+                override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
+                    return assetLoader.shouldInterceptRequest(request.url)
+                }
+            }
+            loadUrl("https://" + "appassets.androidplatform.net" + "/assets/car3d.html")
         }
         centerBox.addView(carWeb)
 
