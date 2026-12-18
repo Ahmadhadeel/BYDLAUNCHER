@@ -34,7 +34,7 @@
 <script src="GLTFLoader.js"></script>
 </head>
 <body>
-<img id="bgImg" src="real_highway.jpg" />
+<img id="bgImg" src="showroom_day.jpg" />
 <script>
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(34, window.innerWidth / window.innerHeight, 0.1, 100);
@@ -76,6 +76,7 @@ const shadowMesh = new THREE.Mesh(
 shadowMesh.rotation.x = -Math.PI / 2;
 shadowMesh.rotation.z = -0.26;
 shadowMesh.position.set(-0.85, -0.32, 0.3);
+shadowMesh.visible = false;
 scene.add(shadowMesh);
 
 let carModel = null, lightMaterials = [], glassMaterials = [], carSpeed = 0;
@@ -99,10 +100,25 @@ new THREE.GLTFLoader().load('models/car.glb', (gltf) => {
       if (mName.includes("glass1") || mName.includes("black_glass")) glassMaterials.push(child.material);
     }
   });
+  carModel.visible = false;
   scene.add(carModel);
 });
 
 
+
+window.setGearScene = function(gear) {
+  const img = document.getElementById('bgImg');
+  if (gear === 'P' || gear === 'N') {
+    img.src = 'showroom_day.jpg';
+    if (carModel) carModel.visible = false;
+    shadowMesh.visible = false;
+  } else {
+    img.src = 'real_highway.jpg';
+    if (carModel) carModel.visible = true;
+    shadowMesh.visible = true;
+  }
+};
+
 window.setDayMode = function(isDay) {
   const img = document.getElementById('bgImg');
   if (isDay) {
@@ -121,6 +137,20 @@ window.setDayMode = function(isDay) {
 };
 
 
+
+window.setGearScene = function(gear) {
+  const img = document.getElementById('bgImg');
+  if (gear === 'P' || gear === 'N') {
+    img.src = 'showroom_day.jpg';
+    if (carModel) carModel.visible = false;
+    shadowMesh.visible = false;
+  } else {
+    img.src = 'real_highway.jpg';
+    if (carModel) carModel.visible = true;
+    shadowMesh.visible = true;
+  }
+};
+
 window.setDayMode = function(isDay) {
   const img = document.getElementById('bgImg');
   if (isDay) {
@@ -138,6 +168,20 @@ window.setDayMode = function(isDay) {
   }
 };
 
+
+
+window.setGearScene = function(gear) {
+  const img = document.getElementById('bgImg');
+  if (gear === 'P' || gear === 'N') {
+    img.src = 'showroom_day.jpg';
+    if (carModel) carModel.visible = false;
+    shadowMesh.visible = false;
+  } else {
+    img.src = 'real_highway.jpg';
+    if (carModel) carModel.visible = true;
+    shadowMesh.visible = true;
+  }
+};
 
 window.setDayMode = function(isDay) {
   const img = document.getElementById('bgImg');

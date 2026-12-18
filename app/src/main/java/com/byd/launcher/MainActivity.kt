@@ -67,7 +67,7 @@ class MainActivity : Activity(), LocationListener {
     private var tts: TextToSpeech? = null
     private val handler = Handler(Looper.getMainLooper())
     private var currentSpeed = 0; private var tripKm = 0.0; private var lastLoc: Location? = null
-    private var startTimeMs = System.currentTimeMillis(); private var cabinTemp = 24; private var fanSpeed = 3; private var frontOn = false; private var defrostOn = false; private var seatMode = 0; private var doorsLocked = true; private var isDayMode = false; private var manualThemeOverride = false; private lateinit var dayNightBtn: TextView
+    private var startTimeMs = System.currentTimeMillis(); private var cabinTemp = 24; private var fanSpeed = 3; private var frontOn = false; private var defrostOn = false; private var seatMode = 0; private var doorsLocked = true; private var currentGear = "P"; private val gearViews = mutableMapOf<String, TextView>(); private var isDayMode = false; private var manualThemeOverride = false; private lateinit var dayNightBtn: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -133,7 +133,17 @@ class MainActivity : Activity(), LocationListener {
 
         speedDial = SpeedCircleView(this).apply { layoutParams = LinearLayout.LayoutParams(135, 135).apply { gravity = Gravity.CENTER } }
         statusCard.addView(speedDial)
-        statusCard.addView(TextView(this).apply { text = "P   R   N   [ D ]"; textSize = 12f; setTextColor(Color.parseColor("#38BDF8")); typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER })
+        val prndRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+        listOf("P", "R", "N", "D").forEach { g ->
+            val gv = TextView(this).apply {
+                text = if (g == "P") "[ P ]" else g; textSize = 12f
+                setTextColor(if (g == "P") Color.parseColor("#38BDF8") else Color.parseColor("#CBD5E1"))
+                typeface = Typeface.DEFAULT_BOLD; setPadding(10, 2, 10, 2)
+                setOnClickListener { applyGearChange(g) }
+            }
+            gearViews[g] = gv; prndRow.addView(gv)
+        }
+        statusCard.addView(prndRow)
         statusCard.addView(TextView(this).apply { text = "⛽ Range: ${BydVehicleBridge.getEvRangeKm()}.0 km\n🔋 Battery: ${BydVehicleBridge.getBatterySoc()}%   |   Fuel: --"; textSize = 10.5f; setTextColor(Color.WHITE); setPadding(0, 4, 0, 0) })
         leftCol.addView(statusCard)
 
@@ -315,6 +325,23 @@ class MainActivity : Activity(), LocationListener {
         root.addView(mainLayer)
         setContentView(root)
         startClock(); setupGPS()
+    }
+
+
+    private fun applyGearChange(g: String) {
+        if (currentGear == g) return
+        currentGear = g
+        gearViews.forEach { (k, tv) ->
+            tv.text = if (k == g) "[ $k ]" else k
+            tv.setTextColor(if (k == g) Color.parseColor("#38BDF8") else Color.parseColor("#CBD5E1"))
+        }
+        if (g == "R") {
+            speak("وضع الرجوع للخلف، فتح الكاميرا")
+            val camIntent = packageManager.getLaunchIntentForPackage("com.byd.avc") ?: packageManager.getLaunchIntentForPackage("com.byd.avm")
+            if (camIntent != null) startActivity(camIntent) else sendBroadcast(Intent("com.byd.action.OPEN_CAMERA_360"))
+        } else {
+            carWeb.evaluateJavascript("setGearScene('$g');", null)
+        }
     }
 
     private fun glassBg(fill: String, stroke: String, r: Float) = GradientDrawable().apply { shape = GradientDrawable.RECTANGLE; cornerRadius = r; setColor(Color.parseColor(fill)); setStroke(2, Color.parseColor(stroke)) }
@@ -530,6 +557,8 @@ class MainActivity : Activity(), LocationListener {
                 }
                 val mins = ((System.currentTimeMillis() - startTimeMs) / 60000).toInt()
                 tripTimeText.text = String.format(Locale.ENGLISH, "%02d:%02d", mins / 60, mins % 60)
+                val realG = BydVehicleBridge.getCurrentGear(this@MainActivity)
+                if (realG.isNotEmpty() && realG != currentGear) applyGearChange(realG)
                 handler.postDelayed(this, 1000)
             }
         })
