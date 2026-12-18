@@ -67,7 +67,7 @@ class MainActivity : Activity(), LocationListener {
     private var tts: TextToSpeech? = null
     private val handler = Handler(Looper.getMainLooper())
     private var currentSpeed = 0; private var tripKm = 0.0; private var lastLoc: Location? = null
-    private var startTimeMs = System.currentTimeMillis(); private var cabinTemp = 24; private var doorsLocked = true; private var isDayMode = false; private var manualThemeOverride = false
+    private var startTimeMs = System.currentTimeMillis(); private var cabinTemp = 24; private var doorsLocked = true; private var isDayMode = false; private var manualThemeOverride = false; private lateinit var dayNightBtn: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -103,7 +103,7 @@ class MainActivity : Activity(), LocationListener {
             text = if (BydVehicleBridge.isRealBydCar) "🟢 CAN-BUS   ᛒ   📶   👤" else "🔵 READY   ᛒ   📶   👤"
             textSize = 12f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD
         }
-        val dayNightBtn = TextView(this).apply {
+        dayNightBtn = TextView(this).apply {
             text = "🌙 ليل"; textSize = 11.5f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD
             background = glassBg("#551E3A5F", "#55FFFFFF", 14f); setPadding(10, 4, 10, 4)
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(0, 0, 10, 0) }
@@ -251,7 +251,7 @@ class MainActivity : Activity(), LocationListener {
         handler.post(object : Runnable {
             override fun run() {
                 clockText.text = tf.format(Date())
-                if (!manualThemeOverride) {
+                if (!manualThemeOverride && ::dayNightBtn.isInitialized) {
                     val hr = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
                     val shouldBeDay = (hr in 6..17)
                     if (shouldBeDay != isDayMode) {
