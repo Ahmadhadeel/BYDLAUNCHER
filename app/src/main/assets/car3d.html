@@ -60,6 +60,29 @@ shadowMesh.position.set(-0.85, -0.32, 0.3);
 scene.add(shadowMesh);
 
 let carModel = null, lightMaterials = [], glassMaterials = [];
+
+let carSpeed = 0;
+const streaks = [];
+const streakMat = new THREE.MeshBasicMaterial({
+  color: 0x7dd3fc,
+  transparent: true,
+  opacity: 0.42,
+  blending: THREE.AdditiveBlending,
+  depthWrite: false
+});
+// وضع شرائط الانعكاس الضوئي على طول المسرب بزاوية الطريق الحقيقية (-0.26)
+for (let i = 0; i < 16; i++) {
+  const sMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.10, 1.8), streakMat);
+  sMesh.rotation.x = -Math.PI / 2;
+  sMesh.rotation.z = -0.26;
+  const sideOffset = (i % 2 === 0) ? -0.32 : -1.35; // محاذاة الخط الأبيض الأيسر والأصفر الأيمن
+  const distZ = -4 + i * 2.6;
+  sMesh.position.set(sideOffset - distZ * 0.25, -0.325, distZ);
+  sMesh.userData = { baseSide: sideOffset };
+  scene.add(sMesh);
+  streaks.push(sMesh);
+}
+
 new THREE.GLTFLoader().load('models/car.glb', (gltf) => {
   carModel = gltf.scene;
   const box = new THREE.Box3().setFromObject(carModel);
@@ -87,6 +110,7 @@ window.setSunroofState = function(lvl) {
   glassMaterials.forEach(m => { m.transparent = true; m.opacity = lvl === 2 ? 0.05 : (lvl === 1 ? 0.25 : 0.65); m.needsUpdate = true; });
 };
 window.setCarState = function(winOpen, doorsOpen, lightsOn, speed) {
+  carSpeed = speed;
   glassMaterials.forEach(m => { m.transparent = true; m.opacity = winOpen ? 0.08 : 0.45; m.needsUpdate = true; });
   lightMaterials.forEach(m => { if (m.emissive) { m.emissive.setHex(0xff1e1e); m.emissiveIntensity = lightsOn ? 3.5 : 1.8; } });
 };
@@ -99,6 +123,15 @@ window.addEventListener('resize', () => {
 
 function animate() {
   requestAnimationFrame(animate);
+  const spd = 0.08 + (carSpeed * 0.009);
+  streaks.forEach(s => {
+    s.position.z -= spd;
+    if (s.position.z < -5.5) s.position.z += 41.6;
+    s.position.x = s.userData.baseSide - s.position.z * 0.25;
+  });
+  if (carModel) {
+    carModel.position.y = (-0.33) + Math.sin(Date.now() * 0.004) * 0.005;
+  }
   if (carModel) {
     carModel.position.y = (-0.33) + Math.sin(Date.now() * 0.003) * 0.006;
   }
