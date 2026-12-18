@@ -219,24 +219,25 @@ class MainActivity : Activity(), LocationListener {
         mainLayer.addView(bodyRow)
 
         val bottomAcBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; setPadding(0, 6, 0, 0) }
-
+        val tempLbl = TextView(this).apply { text = "  $cabinTemp°C  "; textSize = 15f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD }
+        bottomAcBar.addView(acStepBtn("❮") { cabinTemp = (cabinTemp - 1).coerceAtLeast(16); tempLbl.text = "  $cabinTemp°C  "; BydVehicleBridge.setAcTemperature(cabinTemp); speak("الحرارة $cabinTemp") })
+        bottomAcBar.addView(tempLbl)
+        bottomAcBar.addView(acStepBtn("❯") { cabinTemp = (cabinTemp + 1).coerceAtMost(30); tempLbl.text = "  $cabinTemp°C  "; BydVehicleBridge.setAcTemperature(cabinTemp); speak("الحرارة $cabinTemp") })
         val seatBtn = TextView(this).apply {
             text = "💺 المقاعد"; textSize = 11f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD
-            background = glassBg("#551E3A5F", "#55FFFFFF", 14f); setPadding(12, 6, 12, 6)
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(0, 0, 8, 0) }
+            background = glassBg("#551E3A5F", "#55FFFFFF", 14f); setPadding(10, 6, 10, 6)
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(8, 0, 6, 0) }
             setOnClickListener {
                 seatMode = (seatMode + 1) % 3
-                text = when (seatMode) { 1 -> "🔥 تدفئة مقعد"; 2 -> "❄️ تبريد مقعد"; else -> "💺 المقاعد" }
+                text = when (seatMode) { 1 -> "🔥 تدفئة"; 2 -> "❄️ تبريد"; else -> "💺 المقاعد" }
                 background = glassBg(when (seatMode) { 1 -> "#88EF4444"; 2 -> "#8838BDF8"; else -> "#551E3A5F" }, "#88FFFFFF", 14f)
-                BydVehicleBridge.dispatchHardwareCommand(this@MainActivity, text.toString())
-                speak(text.toString())
+                BydVehicleBridge.dispatchHardwareCommand(this@MainActivity, text.toString()); speak(text.toString())
             }
         }
-
         val frontBtn = TextView(this).apply {
             text = "♨️ Front"; textSize = 11f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD
-            background = glassBg("#551E3A5F", "#55FFFFFF", 14f); setPadding(12, 6, 12, 6)
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(0, 0, 10, 0) }
+            background = glassBg("#551E3A5F", "#55FFFFFF", 14f); setPadding(10, 6, 10, 6)
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(0, 0, 6, 0) }
             setOnClickListener {
                 frontOn = !frontOn
                 background = glassBg(if (frontOn) "#88F59E0B" else "#551E3A5F", "#88FFFFFF", 14f)
@@ -244,14 +245,11 @@ class MainActivity : Activity(), LocationListener {
                 speak(if (frontOn) "تشغيل مزيل الضباب الأمامي" else "إطفاء مزيل الضباب الأمامي")
             }
         }
-
-        val tempLbl = TextView(this).apply { text = " $cabinTemp°C "; textSize = 15f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD }
         val fanLbl = TextView(this).apply { text = " 🌀 $fanSpeed "; textSize = 13f; setTextColor(Color.parseColor("#38BDF8")); typeface = Typeface.DEFAULT_BOLD }
-
         val defrostBtn = TextView(this).apply {
             text = "🧊 Defrost"; textSize = 11f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD
-            background = glassBg("#551E3A5F", "#55FFFFFF", 14f); setPadding(12, 6, 12, 6)
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(10, 0, 0, 0) }
+            background = glassBg("#551E3A5F", "#55FFFFFF", 14f); setPadding(10, 6, 10, 6)
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(6, 0, 0, 0) }
             setOnClickListener {
                 defrostOn = !defrostOn
                 background = glassBg(if (defrostOn) "#88EF4444" else "#551E3A5F", "#88FFFFFF", 14f)
@@ -259,16 +257,10 @@ class MainActivity : Activity(), LocationListener {
                 speak(if (defrostOn) "تشغيل إزالة الصقيع الخلفي" else "إطفاء إزالة الصقيع الخلفي")
             }
         }
-
-        bottomAcBar.addView(seatBtn)
-        bottomAcBar.addView(frontBtn)
-        bottomAcBar.addView(acStepBtn("❮") { cabinTemp = (cabinTemp - 1).coerceAtLeast(16); tempLbl.text = " $cabinTemp°C "; BydVehicleBridge.setAcTemperature(cabinTemp); speak("الحرارة $cabinTemp") })
-        bottomAcBar.addView(tempLbl)
-        bottomAcBar.addView(acStepBtn("❯") { cabinTemp = (cabinTemp + 1).coerceAtMost(30); tempLbl.text = " $cabinTemp°C "; BydVehicleBridge.setAcTemperature(cabinTemp); speak("الحرارة $cabinTemp") })
         bottomAcBar.addView(acStepBtn("➖") { fanSpeed = (fanSpeed - 1).coerceAtLeast(1); fanLbl.text = " 🌀 $fanSpeed "; BydVehicleBridge.dispatchHardwareCommand(this, "المروحة $fanSpeed"); speak("المروحة $fanSpeed") })
         bottomAcBar.addView(fanLbl)
         bottomAcBar.addView(acStepBtn("➕") { fanSpeed = (fanSpeed + 1).coerceAtMost(7); fanLbl.text = " 🌀 $fanSpeed "; BydVehicleBridge.dispatchHardwareCommand(this, "المروحة $fanSpeed"); speak("المروحة $fanSpeed") })
-        bottomAcBar.addView(defrostBtn)
+        bottomAcBar.addView(seatBtn); bottomAcBar.addView(frontBtn); bottomAcBar.addView(defrostBtn)
         mainLayer.addView(bottomAcBar)
 
         root.addView(mainLayer)
