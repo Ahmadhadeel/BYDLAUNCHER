@@ -43,14 +43,6 @@ object BydVehicleBridge {
     }
 
 
-    fun getCurrentGear(context: Context): String {
-        return try {
-            val gb = invokeDevice(context, "android.hardware.bydauto.gearbox.BYDAutoGearboxDevice")
-            val g = gb?.javaClass?.getMethod("getGearboxAutoModeType")?.invoke(gb) as? Int
-            when (g) { 1 -> "P"; 2 -> "R"; 3 -> "N"; 4 -> "D"; else -> "" }
-        } catch (e: Exception) { "" }
-    }
-
     fun getBatterySoc(): Int {
         return try {
             val res = energyDev?.javaClass?.getMethod("getElecPercentageValue")?.invoke(energyDev) as? Int
