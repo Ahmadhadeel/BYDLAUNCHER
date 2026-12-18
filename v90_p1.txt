@@ -1,0 +1,52 @@
+    private fun showCustomIcStudio() {
+        val dlg = android.app.Dialog(this, android.R.style.Theme_Black_NoTitleBar_Fullscreen)
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; setBackgroundColor(Color.parseColor("#F1F5F9")); setPadding(22, 16, 22, 16)
+        }
+
+        val hdr = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        val titleCol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f) }
+        titleCol.addView(TextView(this).apply { text = "🎛️  Custom IC"; textSize = 18f; setTextColor(Color.parseColor("#0F172A")); typeface = Typeface.DEFAULT_BOLD })
+        titleCol.addView(TextView(this).apply {
+            text = if (BydVehicleBridge.isRealBydCar) "🟢 Vehicle data connected" else "🔵 Vehicle data connected (Preview)"
+            textSize = 11f; setTextColor(Color.parseColor("#0284C7"))
+        })
+        hdr.addView(titleCol)
+        hdr.addView(TextView(this).apply {
+            text = "✕"; textSize = 18f; setTextColor(Color.parseColor("#334155")); setPadding(18, 8, 18, 8)
+            background = glassBg("#E2E8F0", "#CBD5E1", 20f); setOnClickListener { dlg.dismiss() }
+        })
+        root.addView(hdr)
+
+        val themesRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, 12, 0, 12) }
+        val previewCard = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            background = glassBg("#FFFFFF", "#CBD5E1", 24f); setPadding(18, 16, 18, 16)
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f)
+        }
+
+        val themes = listOf(
+            Triple("🔵 Midnight Pulse", "#0F172A", "#38BDF8"),
+            Triple("🔴 Carbon GT", "#18181B", "#EF4444"),
+            Triple("🟢 Aurora Flow", "#064E3B", "#10B981"),
+            Triple("🟡 Obsidian Gold", "#1C1917", "#F59E0B"),
+            Triple("🩵 Arctic Horizon", "#F8FAFC", "#0284C7"),
+            Triple("🟣 Nebula X", "#1E1B4B", "#A855F7")
+        )
+        val icTextColor = Color.parseColor("#0F172A")
+        val icTexts = mutableListOf<TextView>()
+
+        themes.forEachIndexed { idx, (name, bgHex, accentHex) ->
+            themesRow.addView(TextView(this).apply {
+                text = name; textSize = 11f; setTextColor(Color.parseColor("#0F172A")); typeface = Typeface.DEFAULT_BOLD
+                background = glassBg(if (idx == 4) "#DBEAFE" else "#FFFFFF", accentHex, 18f); setPadding(14, 8, 14, 8)
+                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(0, 0, 8, 0) }
+                setOnClickListener {
+                    previewCard.background = glassBg(bgHex, accentHex, 24f)
+                    val isDark = (idx != 4)
+                    icTexts.forEach { it.setTextColor(if (isDark) Color.WHITE else Color.parseColor("#0F172A")) }
+                    speak("تم اختيار سمة $name")
+                }
+            })
+        }
+        root.addView(themesRow)

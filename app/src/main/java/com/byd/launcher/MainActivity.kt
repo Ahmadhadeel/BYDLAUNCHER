@@ -327,6 +327,118 @@ class MainActivity : Activity(), LocationListener {
     private fun speak(m: String) { tts?.speak(m, TextToSpeech.QUEUE_FLUSH, null, null) }
 
 
+    private fun showCustomIcStudio() {
+        val dlg = android.app.Dialog(this, android.R.style.Theme_Black_NoTitleBar_Fullscreen)
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; setBackgroundColor(Color.parseColor("#F1F5F9")); setPadding(22, 16, 22, 16)
+        }
+
+        val hdr = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        val titleCol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f) }
+        titleCol.addView(TextView(this).apply { text = "🎛️  Custom IC"; textSize = 18f; setTextColor(Color.parseColor("#0F172A")); typeface = Typeface.DEFAULT_BOLD })
+        titleCol.addView(TextView(this).apply {
+            text = if (BydVehicleBridge.isRealBydCar) "🟢 Vehicle data connected" else "🔵 Vehicle data connected (Preview)"
+            textSize = 11f; setTextColor(Color.parseColor("#0284C7"))
+        })
+        hdr.addView(titleCol)
+        hdr.addView(TextView(this).apply {
+            text = "✕"; textSize = 18f; setTextColor(Color.parseColor("#334155")); setPadding(18, 8, 18, 8)
+            background = glassBg("#E2E8F0", "#CBD5E1", 20f); setOnClickListener { dlg.dismiss() }
+        })
+        root.addView(hdr)
+
+        val themesRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, 12, 0, 12) }
+        val previewCard = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            background = glassBg("#FFFFFF", "#CBD5E1", 24f); setPadding(18, 16, 18, 16)
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f)
+        }
+
+        val themes = listOf(
+            Triple("🔵 Midnight Pulse", "#0F172A", "#38BDF8"),
+            Triple("🔴 Carbon GT", "#18181B", "#EF4444"),
+            Triple("🟢 Aurora Flow", "#064E3B", "#10B981"),
+            Triple("🟡 Obsidian Gold", "#1C1917", "#F59E0B"),
+            Triple("🩵 Arctic Horizon", "#F8FAFC", "#0284C7"),
+            Triple("🟣 Nebula X", "#1E1B4B", "#A855F7")
+        )
+        val icTextColor = Color.parseColor("#0F172A")
+        val icTexts = mutableListOf<TextView>()
+
+        themes.forEachIndexed { idx, (name, bgHex, accentHex) ->
+            themesRow.addView(TextView(this).apply {
+                text = name; textSize = 11f; setTextColor(Color.parseColor("#0F172A")); typeface = Typeface.DEFAULT_BOLD
+                background = glassBg(if (idx == 4) "#DBEAFE" else "#FFFFFF", accentHex, 18f); setPadding(14, 8, 14, 8)
+                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(0, 0, 8, 0) }
+                setOnClickListener {
+                    previewCard.background = glassBg(bgHex, accentHex, 24f)
+                    val isDark = (idx != 4)
+                    icTexts.forEach { it.setTextColor(if (isDark) Color.WHITE else Color.parseColor("#0F172A")) }
+                    speak("تم اختيار سمة $name")
+                }
+            })
+        }
+        root.addView(themesRow)
+
+        val midRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f) }
+        val sideCol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; layoutParams = LinearLayout.LayoutParams(190, ViewGroup.LayoutParams.MATCH_PARENT).apply { setMargins(0, 0, 14, 0) } }
+        val sideTabs = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, 0, 0, 10) }
+        listOf("Widgets", "Layout", "Appearance").forEachIndexed { i, t ->
+            sideTabs.addView(TextView(this).apply {
+                text = t; textSize = 10.5f; setTextColor(if (i == 0) Color.parseColor("#0284C7") else Color.parseColor("#64748B")); typeface = Typeface.DEFAULT_BOLD
+                setPadding(8, 6, 8, 6)
+            })
+        }
+        sideCol.addView(sideTabs)
+        sideCol.addView(TextView(this).apply { text = "⊞ Widgets"; textSize = 14f; setTextColor(Color.parseColor("#0F172A")); typeface = Typeface.DEFAULT_BOLD; setPadding(4, 4, 4, 6) })
+        sideCol.addView(TextView(this).apply { text = "Choose Edit layout to select, drag, and customize widgets directly on the preview."; textSize = 11f; setTextColor(Color.parseColor("#64748B")); setPadding(4, 0, 4, 0) })
+        midRow.addView(sideCol)
+
+        val icLeft = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f) }
+        val bydBadge = TextView(this).apply { text = "BYD  |  SONG PLUS"; textSize = 11f; setTextColor(icTextColor); typeface = Typeface.DEFAULT_BOLD; icTexts.add(this) }
+        val spdBig = TextView(this).apply { text = "SPEED\n$currentSpeed\nkm/h"; textSize = 24f; setTextColor(icTextColor); typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER; setPadding(0, 18, 0, 0); icTexts.add(this) }
+        icLeft.addView(bydBadge); icLeft.addView(spdBig)
+
+        val icCenter = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1.1f) }
+        val ovTitle = TextView(this).apply { text = "DRIVE OVERVIEW\n⚡ ${BydVehicleBridge.getEvRangeKm()} km   •   0.4 kWh"; textSize = 11f; setTextColor(icTextColor); gravity = Gravity.CENTER; icTexts.add(this) }
+        val carTop = MiniTopCarTpms(this).apply { layoutParams = LinearLayout.LayoutParams(70, 105).apply { setMargins(0, 12, 0, 12) } }
+        val odoTxt = TextView(this).apply { text = "ODO: 4716.4 km"; textSize = 11f; setTextColor(icTextColor); typeface = Typeface.DEFAULT_BOLD; icTexts.add(this) }
+        icCenter.addView(ovTitle); icCenter.addView(carTop); icCenter.addView(odoTxt)
+
+        val icRight = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f) }
+        val batRange = TextView(this).apply { text = "${BydVehicleBridge.getBatterySoc()}%    ${BydVehicleBridge.getEvRangeKm()} km   •   🌡️ 11°C"; textSize = 14f; setTextColor(icTextColor); typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER; icTexts.add(this) }
+        val tpmsTxt = TextView(this).apply { text = "TYRE PRESSURES (BAR)\nFL 2.3   |   FR 2.4\nRL 2.0   |   RR 2.4"; textSize = 11.5f; setTextColor(icTextColor); gravity = Gravity.CENTER; setPadding(0, 16, 0, 0); icTexts.add(this) }
+        icRight.addView(batRange); icRight.addView(tpmsTxt)
+
+        previewCard.addView(icLeft); previewCard.addView(icCenter); previewCard.addView(icRight)
+        midRow.addView(previewCard)
+        root.addView(midRow)
+
+        val botRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.END; setPadding(0, 12, 0, 0) }
+        botRow.addView(TextView(this).apply {
+            text = "↺ Restore OEM IC"; textSize = 12f; setTextColor(Color.parseColor("#334155")); typeface = Typeface.DEFAULT_BOLD
+            background = glassBg("#FFFFFF", "#CBD5E1", 16f); setPadding(16, 10, 16, 10)
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(0, 0, 10, 0) }
+            setOnClickListener { BydVehicleBridge.dispatchHardwareCommand(this@MainActivity, "RESTORE_OEM_IC"); speak("تمت استعادة طبلون الوكالة الأصلي") }
+        })
+        botRow.addView(TextView(this).apply {
+            text = "🎛️ Edit layout"; textSize = 12f; setTextColor(Color.parseColor("#334155")); typeface = Typeface.DEFAULT_BOLD
+            background = glassBg("#FFFFFF", "#CBD5E1", 16f); setPadding(16, 10, 16, 10)
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(0, 0, 10, 0) }
+            setOnClickListener { speak("وضع تعديل ترتيب عناصر الطبلون") }
+        })
+        botRow.addView(TextView(this).apply {
+            text = "▶️ Start on IC"; textSize = 12f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD
+            background = glassBg("#0284C7", "#38BDF8", 16f); setPadding(18, 10, 18, 10)
+            setOnClickListener { BydVehicleBridge.dispatchHardwareCommand(this@MainActivity, "START_CUSTOM_IC"); speak("تم إرسال تصميم الطبلون إلى شاشة العدادات"); dlg.dismiss() }
+        })
+        root.addView(botRow)
+
+        dlg.setContentView(root)
+        dlg.show()
+    }
+
+
     private fun showToolsMenuDialog() {
         val items = arrayOf(
             "⊞  Apps",
@@ -361,12 +473,7 @@ class MainActivity : Activity(), LocationListener {
                             else speak("نسبة البطارية ${BydVehicleBridge.getBatterySoc()} بالمئة")
                         }.show()
                     }
-                    3 -> {
-                        val icModes = arrayOf("🔵 النمط الكلاسيكي الأزرق (Classic Cyan)", "🔴 النمط الرياضي الأحمر (Sport Red)", "🟡 النمط الملكي الذهبي (Executive Gold)")
-                        AlertDialog.Builder(this).setTitle("⏱️ Custom IC").setItems(icModes) { _, m ->
-                            speak("تم تفعيل ${icModes[m]}")
-                        }.show()
-                    }
+                    3 -> showCustomIcStudio()
                     4 -> {
                         val summary = "🛣️ المسافة الحالية: ${String.format(Locale.ENGLISH, "%.2f", tripKm)} كم\n⚡ الطاقة المستهلكة: ${String.format(Locale.ENGLISH, "%.1f", tripKm * 0.16)} kWh\n📊 المسافة الشهرية: 41.7 كم"
                         AlertDialog.Builder(this).setTitle("🛣️ Trip History").setMessage(summary).setPositiveButton("حسناً", null).show()
