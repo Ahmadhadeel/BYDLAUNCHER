@@ -12,6 +12,9 @@ import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
 import android.media.AudioManager
+import android.media.AudioFormat
+import android.media.AudioTrack
+import kotlin.concurrent.thread
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -67,7 +70,7 @@ class MainActivity : Activity(), LocationListener {
     private var tts: TextToSpeech? = null
     private val handler = Handler(Looper.getMainLooper())
     private var currentSpeed = 0; private var tripKm = 0.0; private var lastLoc: Location? = null
-    private var startTimeMs = System.currentTimeMillis(); private var cabinTemp = 24; private var fanSpeed = 3; private var frontOn = false; private var defrostOn = false; private var seatMode = 0; private var doorsLocked = true; private var currentGear = "P"; private val gearViews = mutableMapOf<String, TextView>(); private var currentGear = "P"; private val gearViews = mutableMapOf<String, TextView>(); private var isDayMode = false; private var manualThemeOverride = false; private lateinit var dayNightBtn: TextView
+    private var startTimeMs = System.currentTimeMillis(); private var cabinTemp = 24; private var fanSpeed = 3; private var frontOn = false; private var defrostOn = false; private var seatMode = 0; private var doorsLocked = true; private var engineSoundOn = false; private var engineProfile = 0; private var currentGear = "P"; private val gearViews = mutableMapOf<String, TextView>(); private var currentGear = "P"; private val gearViews = mutableMapOf<String, TextView>(); private var isDayMode = false; private var manualThemeOverride = false; private lateinit var dayNightBtn: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -115,7 +118,26 @@ class MainActivity : Activity(), LocationListener {
                 speak(if (isDayMode) "تفعيل الوضع النهاري" else "تفعيل الوضع الليلي")
             }
         }
-        topBar.addView(clockText); topBar.addView(btLabel); topBar.addView(dayNightBtn); topBar.addView(sysIcons)
+        val engineBtn = TextView(this).apply {
+            text = "🏎️ صوت"; textSize = 11.5f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD
+            background = glassBg("#551E3A5F", "#55FFFFFF", 14f); setPadding(10, 4, 10, 4)
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(0, 0, 8, 0) }
+            setOnClickListener {
+                engineSoundOn = !engineSoundOn
+                background = glassBg(if (engineSoundOn) "#AAEF4444" else "#551E3A5F", if (engineSoundOn) "#FCA5A5" else "#55FFFFFF", 14f)
+                speak(if (engineSoundOn) "تم تشغيل صوت المحرك الرياضي" else "تم إيقاف صوت المحرك")
+            }
+            setOnLongClickListener {
+                val profiles = arrayOf("🔥 هدير محرك V8 أمريكي عميق", "⚡ صفير توربيني مستقبلي (EV Turbo)", "🏁 صوت سيارة فورمولا عالي التردد")
+                AlertDialog.Builder(this@MainActivity).setTitle("🏎️ اختر صوت المحرك").setItems(profiles) { _, w ->
+                    engineProfile = w; engineSoundOn = true
+                    background = glassBg("#AAEF4444", "#FCA5A5", 14f)
+                    speak("تم تفعيل ${profiles[w]}")
+                }.show()
+                true
+            }
+        }
+        topBar.addView(clockText); topBar.addView(btLabel); topBar.addView(engineBtn); topBar.addView(dayNightBtn); topBar.addView(sysIcons)
         mainLayer.addView(topBar)
 
         val bodyRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f) }
@@ -324,7 +346,7 @@ class MainActivity : Activity(), LocationListener {
 
         root.addView(mainLayer)
         setContentView(root)
-        startClock(); setupGPS()
+        startClock(); setupGPS(); startEngineSoundLoop()
     }
 
 
@@ -556,6 +578,36 @@ class MainActivity : Activity(), LocationListener {
         val apps = pm.queryIntentActivities(Intent(Intent.ACTION_MAIN, null).apply { addCategory(Intent.CATEGORY_LAUNCHER) }, 0).filter { it.activityInfo.packageName != packageName }.sortedBy { it.loadLabel(pm).toString() }
         val names = apps.map { it.loadLabel(pm).toString() }.toTypedArray()
         AlertDialog.Builder(this).setTitle("التطبيقات المثبتة").setItems(names) { _, w -> pm.getLaunchIntentForPackage(apps[w].activityInfo.packageName)?.let { startActivity(it) } }.show()
+    }
+
+
+    private fun startEngineSoundLoop() {
+        thread {
+            val sampleRate = 22050
+            val bufSize = AudioTrack.getMinBufferSize(sampleRate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT)
+            val track = AudioTrack(AudioManager.STREAM_MUSIC, sampleRate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT, bufSize, AudioTrack.MODE_STREAM)
+            val buffer = ShortArray(bufSize / 2)
+            var phase = 0.0
+            while (true) {
+                if (engineSoundOn) {
+                    if (track.playState != AudioTrack.PLAYSTATE_PLAYING) track.play()
+                    val freq = when (engineProfile) {
+                        1 -> 135.0 + (currentSpeed * 3.1)
+                        2 -> 180.0 + (currentSpeed * 4.4)
+                        else -> 52.0 + (currentSpeed * 1.45)
+                    }
+                    for (i in buffer.indices) {
+                        phase += (2.0 * Math.PI * freq) / sampleRate
+                        val wave = Math.sin(phase) * 0.6 + Math.sin(phase * 2.0) * 0.3 + Math.sin(phase * 0.5) * 0.2
+                        buffer[i] = (wave * 11500).toInt().coerceIn(-32767, 32767).toShort()
+                    }
+                    track.write(buffer, 0, buffer.size)
+                } else {
+                    if (track.playState == AudioTrack.PLAYSTATE_PLAYING) track.pause()
+                    Thread.sleep(200)
+                }
+            }
+        }
     }
 
     private fun startClock() {
