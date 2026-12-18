@@ -6,15 +6,32 @@
   body {
     margin: 0;
     overflow: hidden;
-    background: url('real_highway.jpg') center center / cover no-repeat, #040b1a;
+    background: #040b1a;
   }
-  canvas { display: block; width: 100vw; height: 100vh; }
+  #bgImg {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
+    object-fit: cover;
+    transform-origin: 58% 46%;
+    will-change: transform;
+    z-index: 0;
+  }
+  canvas {
+    position: relative;
+    z-index: 1;
+    display: block;
+    width: 100vw;
+    height: 100vh;
+  }
 </style>
 <script src="three.min.js"></script>
 <script src="OrbitControls.js"></script>
 <script src="GLTFLoader.js"></script>
 </head>
 <body>
+<img id="bgImg" src="real_highway.jpg" />
 <script>
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(34, window.innerWidth / window.innerHeight, 0.1, 100);
@@ -41,7 +58,6 @@ const dirLight = new THREE.DirectionalLight(0xffffff, 2.5);
 dirLight.position.set(4, 9, -4);
 scene.add(dirLight);
 
-// ظل اتصال ناعم يثبت الإطارات فوق الأسفلت الحقيقي
 const sc = document.createElement('canvas');
 sc.width = 256; sc.height = 256;
 const ctx = sc.getContext('2d');
@@ -55,34 +71,11 @@ const shadowMesh = new THREE.Mesh(
   new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(sc), transparent: true, depthWrite: false })
 );
 shadowMesh.rotation.x = -Math.PI / 2;
-shadowMesh.rotation.z = -0.22;
+shadowMesh.rotation.z = -0.26;
 shadowMesh.position.set(-0.85, -0.32, 0.3);
 scene.add(shadowMesh);
 
-let carModel = null, lightMaterials = [], glassMaterials = [];
-
-let carSpeed = 0;
-const streaks = [];
-const streakMat = new THREE.MeshBasicMaterial({
-  color: 0x7dd3fc,
-  transparent: true,
-  opacity: 0.42,
-  blending: THREE.AdditiveBlending,
-  depthWrite: false
-});
-// وضع شرائط الانعكاس الضوئي على طول المسرب بزاوية الطريق الحقيقية (-0.26)
-for (let i = 0; i < 16; i++) {
-  const sMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.10, 1.8), streakMat);
-  sMesh.rotation.x = -Math.PI / 2;
-  sMesh.rotation.z = -0.26;
-  const sideOffset = (i % 2 === 0) ? -0.32 : -1.35; // محاذاة الخط الأبيض الأيسر والأصفر الأيمن
-  const distZ = -4 + i * 2.6;
-  sMesh.position.set(sideOffset - distZ * 0.25, -0.325, distZ);
-  sMesh.userData = { baseSide: sideOffset };
-  scene.add(sMesh);
-  streaks.push(sMesh);
-}
-
+let carModel = null, lightMaterials = [], glassMaterials = [], carSpeed = 0;
 new THREE.GLTFLoader().load('models/car.glb', (gltf) => {
   carModel = gltf.scene;
   const box = new THREE.Box3().setFromObject(carModel);
@@ -91,7 +84,7 @@ new THREE.GLTFLoader().load('models/car.glb', (gltf) => {
   const scale = 2.40 / Math.max(size.x, size.y, size.z);
   carModel.scale.setScalar(scale);
   carModel.position.set(-center.x * scale - 0.85, -box.min.y * scale - 0.33, -center.z * scale + 0.3);
-  carModel.rotation.y = -0.26; // محاذاة زاوية السيارة مع ميلان الطريق الحقيقي نحو الأبراج
+  carModel.rotation.y = -0.26;
   carModel.traverse(c => { c.frustumCulled = false; });
   carModel.traverse((child) => {
     if (child.isMesh && child.material) {
@@ -121,19 +114,16 @@ window.addEventListener('resize', () => {
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
 
+const bgImg = document.getElementById('bgImg');
 function animate() {
   requestAnimationFrame(animate);
-  const spd = 0.08 + (carSpeed * 0.009);
-  streaks.forEach(s => {
-    s.position.z -= spd;
-    if (s.position.z < -5.5) s.position.z += 41.6;
-    s.position.x = s.userData.baseSide - s.position.z * 0.25;
-  });
+  const t = Date.now() * 0.002;
+  // حركة انسيابية ناعمة للصورة الحقيقية نفسها (بدون أي خطوط وهمية) تعطي إحساس التقدم والانطلاق
+  const zoom = 1.015 + Math.sin(t * (1 + carSpeed * 0.02)) * 0.012;
+  bgImg.style.transform = `scale(${zoom.toFixed(4)})`;
+
   if (carModel) {
-    carModel.position.y = (-0.33) + Math.sin(Date.now() * 0.004) * 0.005;
-  }
-  if (carModel) {
-    carModel.position.y = (-0.33) + Math.sin(Date.now() * 0.003) * 0.006;
+    carModel.position.y = (-0.33) + Math.sin(t * 2.2) * 0.004;
   }
   controls.update();
   renderer.render(scene, camera);
