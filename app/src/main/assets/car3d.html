@@ -8,6 +8,7 @@
     overflow: hidden;
     background: #040b1a;
   }
+
   #bgImg {
     position: fixed;
     inset: 0;
@@ -16,8 +17,10 @@
     object-fit: cover;
     transform-origin: 58% 46%;
     will-change: transform;
+    transition: filter 0.8s ease;
     z-index: 0;
   }
+
   canvas {
     position: relative;
     z-index: 1;
@@ -98,6 +101,60 @@ new THREE.GLTFLoader().load('models/car.glb', (gltf) => {
   });
   scene.add(carModel);
 });
+
+
+window.setDayMode = function(isDay) {
+  const img = document.getElementById('bgImg');
+  if (isDay) {
+    // وضع النهار: سطوع نهاري مشرق وسماء زرقاء صافية وأضواء سيارة هادئة
+    img.style.filter = "brightness(1.65) contrast(0.92) saturate(1.15) hue-rotate(-8deg)";
+    renderer.toneMappingExposure = 1.85;
+    dirLight.intensity = 3.2;
+    lightMaterials.forEach(m => { if (m.emissive) m.emissiveIntensity = 0.6; });
+  } else {
+    // وضع الليل: الصورة الليلية الأصلية الفاخرة مع توهج الأضواء الخلفية
+    img.style.filter = "brightness(1.0) contrast(1.0) saturate(1.0)";
+    renderer.toneMappingExposure = 1.55;
+    dirLight.intensity = 2.5;
+    lightMaterials.forEach(m => { if (m.emissive) m.emissiveIntensity = 2.4; });
+  }
+};
+
+
+window.setDayMode = function(isDay) {
+  const img = document.getElementById('bgImg');
+  if (isDay) {
+    // وضع النهار: سطوع نهاري مشرق وسماء زرقاء صافية وأضواء سيارة هادئة
+    img.style.filter = "brightness(1.65) contrast(0.92) saturate(1.15) hue-rotate(-8deg)";
+    renderer.toneMappingExposure = 1.85;
+    dirLight.intensity = 3.2;
+    lightMaterials.forEach(m => { if (m.emissive) m.emissiveIntensity = 0.6; });
+  } else {
+    // وضع الليل: الصورة الليلية الأصلية الفاخرة مع توهج الأضواء الخلفية
+    img.style.filter = "brightness(1.0) contrast(1.0) saturate(1.0)";
+    renderer.toneMappingExposure = 1.55;
+    dirLight.intensity = 2.5;
+    lightMaterials.forEach(m => { if (m.emissive) m.emissiveIntensity = 2.4; });
+  }
+};
+
+
+window.setDayMode = function(isDay) {
+  const img = document.getElementById('bgImg');
+  if (isDay) {
+    // وضع النهار: سطوع نهاري مشرق وسماء زرقاء صافية وأضواء سيارة هادئة
+    img.style.filter = "brightness(1.65) contrast(0.92) saturate(1.15) hue-rotate(-8deg)";
+    renderer.toneMappingExposure = 1.85;
+    dirLight.intensity = 3.2;
+    lightMaterials.forEach(m => { if (m.emissive) m.emissiveIntensity = 0.6; });
+  } else {
+    // وضع الليل: الصورة الليلية الأصلية الفاخرة مع توهج الأضواء الخلفية
+    img.style.filter = "brightness(1.0) contrast(1.0) saturate(1.0)";
+    renderer.toneMappingExposure = 1.55;
+    dirLight.intensity = 2.5;
+    lightMaterials.forEach(m => { if (m.emissive) m.emissiveIntensity = 2.4; });
+  }
+};
 
 window.setSunroofState = function(lvl) {
   glassMaterials.forEach(m => { m.transparent = true; m.opacity = lvl === 2 ? 0.05 : (lvl === 1 ? 0.25 : 0.65); m.needsUpdate = true; });
