@@ -70,7 +70,7 @@ class MainActivity : Activity(), LocationListener {
     private var tts: TextToSpeech? = null
     private val handler = Handler(Looper.getMainLooper())
     private var currentSpeed = 0; private var tripKm = 0.0; private var lastLoc: Location? = null
-    private var startTimeMs = System.currentTimeMillis(); private var cabinTemp = 24; private var fanSpeed = 3; private var frontOn = false; private var defrostOn = false; private var seatMode = 0; private var doorsLocked = true; private var engineSoundOn = false; private var engineProfile = 0; private var currentGear = "P"; private val gearViews = mutableMapOf<String, TextView>(); private var currentGear = "P"; private val gearViews = mutableMapOf<String, TextView>(); private var isDayMode = false; private var manualThemeOverride = false; private lateinit var dayNightBtn: TextView
+    private var startTimeMs = System.currentTimeMillis(); private var cabinTemp = 24; private var fanSpeed = 3; private var frontOn = false; private var defrostOn = false; private var seatMode = 0; private var engineSoundOn = false; private var engineProfile = 0; private var currentGear = "P"; private val gearViews = mutableMapOf<String, TextView>(); private var currentGear = "P"; private val gearViews = mutableMapOf<String, TextView>(); private var isDayMode = false; private var manualThemeOverride = false; private lateinit var dayNightBtn: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
