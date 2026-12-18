@@ -34,7 +34,7 @@
 <script src="GLTFLoader.js"></script>
 </head>
 <body>
-<img id="bgImg" src="showroom_day.jpg" />
+<img id="bgImg" src="showroom_night.jpg" />
 <script>
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(34, window.innerWidth / window.innerHeight, 0.1, 100);
@@ -108,136 +108,37 @@ new THREE.GLTFLoader().load('models/car.glb', (gltf) => {
 
 
 
-window.setGearScene = function(gear) {
+let currentGearState = 'P';
+let currentIsDay = false;
+
+function refreshSceneBackdrop() {
   const img = document.getElementById('bgImg');
-  if (gear === 'P' || gear === 'N') {
-    img.src = 'showroom_day.jpg';
+  if (currentGearState === 'P' || currentGearState === 'N') {
+    img.src = currentIsDay ? 'showroom_day.jpg' : 'showroom_night.jpg';
+    img.style.filter = "none";
     if (carModel) carModel.visible = false;
     shadowMesh.visible = false;
   } else {
     img.src = 'real_highway.jpg';
+    img.style.filter = currentIsDay ? "brightness(1.65) contrast(0.92) saturate(1.15) hue-rotate(-8deg)" : "none";
     if (carModel) carModel.visible = true;
     shadowMesh.visible = true;
   }
-};
-
+}
 
 window.setGearScene = function(gear) {
-  const img = document.getElementById('bgImg');
-  if (gear === 'P' || gear === 'N') {
-    img.src = 'showroom_day.jpg';
-    if (carModel) carModel.visible = false;
-    shadowMesh.visible = false;
-  } else {
-    img.src = 'real_highway.jpg';
-    if (carModel) carModel.visible = true;
-    shadowMesh.visible = true;
-  }
+  currentGearState = gear;
+  refreshSceneBackdrop();
 };
 
 window.setDayMode = function(isDay) {
-  const img = document.getElementById('bgImg');
+  currentIsDay = isDay;
+  refreshSceneBackdrop();
   if (isDay) {
-    // وضع النهار: سطوع نهاري مشرق وسماء زرقاء صافية وأضواء سيارة هادئة
-    img.style.filter = "brightness(1.65) contrast(0.92) saturate(1.15) hue-rotate(-8deg)";
     renderer.toneMappingExposure = 1.85;
     dirLight.intensity = 3.2;
     lightMaterials.forEach(m => { if (m.emissive) m.emissiveIntensity = 0.6; });
   } else {
-    // وضع الليل: الصورة الليلية الأصلية الفاخرة مع توهج الأضواء الخلفية
-    img.style.filter = "brightness(1.0) contrast(1.0) saturate(1.0)";
-    renderer.toneMappingExposure = 1.55;
-    dirLight.intensity = 2.5;
-    lightMaterials.forEach(m => { if (m.emissive) m.emissiveIntensity = 2.4; });
-  }
-};
-
-
-
-window.setGearScene = function(gear) {
-  const img = document.getElementById('bgImg');
-  if (gear === 'P' || gear === 'N') {
-    img.src = 'showroom_day.jpg';
-    if (carModel) carModel.visible = false;
-    shadowMesh.visible = false;
-  } else {
-    img.src = 'real_highway.jpg';
-    if (carModel) carModel.visible = true;
-    shadowMesh.visible = true;
-  }
-};
-
-
-window.setGearScene = function(gear) {
-  const img = document.getElementById('bgImg');
-  if (gear === 'P' || gear === 'N') {
-    img.src = 'showroom_day.jpg';
-    if (carModel) carModel.visible = false;
-    shadowMesh.visible = false;
-  } else {
-    img.src = 'real_highway.jpg';
-    if (carModel) carModel.visible = true;
-    shadowMesh.visible = true;
-  }
-};
-
-window.setDayMode = function(isDay) {
-  const img = document.getElementById('bgImg');
-  if (isDay) {
-    // وضع النهار: سطوع نهاري مشرق وسماء زرقاء صافية وأضواء سيارة هادئة
-    img.style.filter = "brightness(1.65) contrast(0.92) saturate(1.15) hue-rotate(-8deg)";
-    renderer.toneMappingExposure = 1.85;
-    dirLight.intensity = 3.2;
-    lightMaterials.forEach(m => { if (m.emissive) m.emissiveIntensity = 0.6; });
-  } else {
-    // وضع الليل: الصورة الليلية الأصلية الفاخرة مع توهج الأضواء الخلفية
-    img.style.filter = "brightness(1.0) contrast(1.0) saturate(1.0)";
-    renderer.toneMappingExposure = 1.55;
-    dirLight.intensity = 2.5;
-    lightMaterials.forEach(m => { if (m.emissive) m.emissiveIntensity = 2.4; });
-  }
-};
-
-
-
-window.setGearScene = function(gear) {
-  const img = document.getElementById('bgImg');
-  if (gear === 'P' || gear === 'N') {
-    img.src = 'showroom_day.jpg';
-    if (carModel) carModel.visible = false;
-    shadowMesh.visible = false;
-  } else {
-    img.src = 'real_highway.jpg';
-    if (carModel) carModel.visible = true;
-    shadowMesh.visible = true;
-  }
-};
-
-
-window.setGearScene = function(gear) {
-  const img = document.getElementById('bgImg');
-  if (gear === 'P' || gear === 'N') {
-    img.src = 'showroom_day.jpg';
-    if (carModel) carModel.visible = false;
-    shadowMesh.visible = false;
-  } else {
-    img.src = 'real_highway.jpg';
-    if (carModel) carModel.visible = true;
-    shadowMesh.visible = true;
-  }
-};
-
-window.setDayMode = function(isDay) {
-  const img = document.getElementById('bgImg');
-  if (isDay) {
-    // وضع النهار: سطوع نهاري مشرق وسماء زرقاء صافية وأضواء سيارة هادئة
-    img.style.filter = "brightness(1.65) contrast(0.92) saturate(1.15) hue-rotate(-8deg)";
-    renderer.toneMappingExposure = 1.85;
-    dirLight.intensity = 3.2;
-    lightMaterials.forEach(m => { if (m.emissive) m.emissiveIntensity = 0.6; });
-  } else {
-    // وضع الليل: الصورة الليلية الأصلية الفاخرة مع توهج الأضواء الخلفية
-    img.style.filter = "brightness(1.0) contrast(1.0) saturate(1.0)";
     renderer.toneMappingExposure = 1.55;
     dirLight.intensity = 2.5;
     lightMaterials.forEach(m => { if (m.emissive) m.emissiveIntensity = 2.4; });
