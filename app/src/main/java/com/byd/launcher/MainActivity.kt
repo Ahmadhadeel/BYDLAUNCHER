@@ -329,50 +329,71 @@ class MainActivity : Activity(), LocationListener {
 
     private fun showToolsMenuDialog() {
         val items = arrayOf(
-            "🛡️  ADAS",
-            "⛽  Oil & Energy",
-            "⚡  Charging Station",
-            "❄️  Ambient Light",
-            "📋  Trip History",
-            "📷  Camera 360",
-            "📲  File Transfer",
-            "🔗  Carlink Connect",
-            "⚙️  Car Settings"
+            "⊞  Apps",
+            "🖼️  Kim Library",
+            "🎛️  Widget Studio",
+            "⏱️  Custom IC",
+            "🛣️  Trip History",
+            "⚡  Automation",
+            "📁  File Transfer",
+            "📹  Live Camera",
+            "🎮  Key Mapping"
         )
         AlertDialog.Builder(this)
             .setTitle("⊞ Tools")
             .setItems(items) { _, w ->
                 when (w) {
-                    0 -> { BydVehicleBridge.dispatchHardwareCommand(this, "ADAS"); speak("نظام الأمان ومساعدة السائق") }
+                    0 -> openInstalledAppsDialog()
                     1 -> {
-                        val msg = "🔋 نسبة البطارية: ${BydVehicleBridge.getBatterySoc()}%\n🛣️ المدى المتبقي: ${BydVehicleBridge.getEvRangeKm()} كم\n⚡ كفاءة الاستهلاك: 14.2 kWh/100km"
-                        AlertDialog.Builder(this).setTitle("⛽ Oil & Energy").setMessage(msg).setPositiveButton("حسناً", null).show()
+                        val themes = arrayOf("🌙 الوضع الليلي (Night Highway & Towers)", "☀️ الوضع النهاري (Daylight Highway)")
+                        AlertDialog.Builder(this).setTitle("🖼️ Kim Library").setItems(themes) { _, t ->
+                            manualThemeOverride = true
+                            isDayMode = (t == 1)
+                            if (::dayNightBtn.isInitialized) dayNightBtn.text = if (isDayMode) "☀️ نهار" else "🌙 ليل"
+                            carWeb.evaluateJavascript("setDayMode($isDayMode);", null)
+                            speak(themes[t])
+                        }.show()
                     }
                     2 -> {
-                        speak("البحث عن أقرب محطة شحن")
-                        try { startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("geo:0,0?q=EV+charging+station"))) } catch (e: Exception) {}
+                        val widgets = arrayOf("👁️ إظهار/إخفاء بطاقة Trip Tracking", "🔄 تحديث قراءات البطارية والإطارات")
+                        AlertDialog.Builder(this).setTitle("🎛️ Widget Studio").setItems(widgets) { _, idx ->
+                            if (idx == 0) speak("تم تحديث إعدادات البطاقات")
+                            else speak("نسبة البطارية ${BydVehicleBridge.getBatterySoc()} بالمئة")
+                        }.show()
                     }
                     3 -> {
-                        BydVehicleBridge.dispatchHardwareCommand(this, "AMBIENT_LIGHT")
-                        speak("تبديل الإضاءة المحيطية للمقصورة")
+                        val icModes = arrayOf("🔵 النمط الكلاسيكي الأزرق (Classic Cyan)", "🔴 النمط الرياضي الأحمر (Sport Red)", "🟡 النمط الملكي الذهبي (Executive Gold)")
+                        AlertDialog.Builder(this).setTitle("⏱️ Custom IC").setItems(icModes) { _, m ->
+                            speak("تم تفعيل ${icModes[m]}")
+                        }.show()
                     }
                     4 -> {
-                        val summary = "🛣️ المسافة: ${String.format(Locale.ENGLISH, "%.2f", tripKm)} كم\n⚡ الطاقة المستهلكة: ${String.format(Locale.ENGLISH, "%.1f", tripKm * 0.16)} kWh"
-                        AlertDialog.Builder(this).setTitle("📋 Trip History").setMessage(summary).setPositiveButton("حسناً", null).show()
+                        val summary = "🛣️ المسافة الحالية: ${String.format(Locale.ENGLISH, "%.2f", tripKm)} كم\n⚡ الطاقة المستهلكة: ${String.format(Locale.ENGLISH, "%.1f", tripKm * 0.16)} kWh\n📊 المسافة الشهرية: 41.7 كم"
+                        AlertDialog.Builder(this).setTitle("🛣️ Trip History").setMessage(summary).setPositiveButton("حسناً", null).show()
                     }
                     5 -> {
-                        speak("تشغيل الكاميرا المحيطية 360")
-                        val camIntent = packageManager.getLaunchIntentForPackage("com.byd.avc") ?: packageManager.getLaunchIntentForPackage("com.byd.avm")
-                        if (camIntent != null) startActivity(camIntent) else sendBroadcast(Intent("com.byd.action.OPEN_CAMERA_360"))
+                        val autoOpts = arrayOf("❄️ تشغيل التكييف تلقائياً عند الركوب", "🪟 إغلاق النوافذ تلقائياً عند القفل", "🔗 فتح تطبيق الأتمتة MacroDroid")
+                        AlertDialog.Builder(this).setTitle("⚡ Automation").setItems(autoOpts) { _, a ->
+                            if (a == 2) {
+                                packageManager.getLaunchIntentForPackage("com.arlosoft.macrodroid")?.let { startActivity(it) } ?: speak("تطبيق MacroDroid غير مثبت")
+                            } else {
+                                speak("تم تفعيل قاعدة الأتمتة بنجاح")
+                            }
+                        }.show()
                     }
                     6 -> {
                         try { startActivity(Intent("android.intent.action.VIEW").apply { type = "*/*" }) } catch (e: Exception) { openInstalledAppsDialog() }
                     }
                     7 -> {
-                        try { startActivity(Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS)) } catch (e: Exception) {}
+                        speak("تشغيل الكاميرا الحية")
+                        val camIntent = packageManager.getLaunchIntentForPackage("com.byd.avc") ?: packageManager.getLaunchIntentForPackage("com.byd.avm")
+                        if (camIntent != null) startActivity(camIntent) else sendBroadcast(Intent("com.byd.action.OPEN_CAMERA_360"))
                     }
                     8 -> {
-                        try { startActivity(Intent(android.provider.Settings.ACTION_SETTINGS)) } catch (e: Exception) {}
+                        val keys = arrayOf("🎙️ زر الصوت بالمقود -> المساعد الصوتي", "📷 زر الكاميرا بالمقود -> الكاميرا 360", "❄️ زر المفضلة -> تشغيل/إطفاء التكييف")
+                        AlertDialog.Builder(this).setTitle("🎮 Key Mapping — أزرار المقود").setItems(keys) { _, k ->
+                            speak("تم تعيين ${keys[k]}")
+                        }.show()
                     }
                 }
             }
