@@ -115,7 +115,20 @@ object BydVehicleBridge {
         } catch (e: Exception) {}
     }
 
+
+    fun sendToMacroDroid(context: Context, actionName: String, paramVal: String = "") {
+        try {
+            val i = Intent("com.byd.launcher.MACRO_CMD").apply {
+                setPackage("com.arlosoft.macrodroid")
+                putExtra("action", actionName)
+                putExtra("value", paramVal)
+            }
+            context.sendBroadcast(i)
+        } catch (e: Exception) {}
+    }
+
     fun dispatchHardwareCommand(context: Context, cmd: String) {
+        sendToMacroDroid(context, cmd)
         triggerBydAssistantCommand(context, cmd)
         context.sendBroadcast(Intent("com.byd.action.HARDWARE_CONTROL").putExtra("command", cmd))
         when {
@@ -127,7 +140,7 @@ object BydVehicleBridge {
     }
 
     fun setDoorLock(unlock: Boolean) {
-        try { bodyDev?.javaClass?.getMethod("setDoorLockState", Int::class.javaPrimitiveType)?.invoke(bodyDev, if (unlock) 0 else 1) } catch (e: Exception) {}
+        try { appCtx?.let { sendToMacroDroid(it, "DOOR_LOCK", if (unlock) "UNLOCK" else "LOCK") } } catch (e: Exception) {}
         
     }
 }
