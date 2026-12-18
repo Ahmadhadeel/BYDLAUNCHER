@@ -38,7 +38,13 @@ object BydVehicleBridge {
         return try {
             val gb = invokeDevice(context, "android.hardware.bydauto.gearbox.BYDAutoGearboxDevice")
             val g = gb?.javaClass?.getMethod("getGearboxAutoModeType")?.invoke(gb) as? Int
-            when (g) { 1 -> "P"; 2 -> "R"; 3 -> "N"; 4 -> "D"; else -> "" }
+            when (g) {
+                1 -> "P"
+                2 -> "R"
+                3 -> "N"
+                4, 5, 6 -> "D"
+                else -> ""
+            }
         } catch (e: Exception) { "" }
     }
 
@@ -93,7 +99,24 @@ object BydVehicleBridge {
         } catch (e: Exception) {}
     }
 
+    private fun triggerBydAssistantCommand(context: Context, voiceCmd: String) {
+        try {
+            val i1 = Intent("com.byd.assistanting.ACTION_VOICE_COMMAND").apply {
+                setPackage("com.byd.assistanting")
+                putExtra("command", voiceCmd)
+                putExtra("text", voiceCmd)
+            }
+            context.sendBroadcast(i1)
+            val i2 = Intent("com.byd.action.VOICE_CONTROL").apply {
+                setPackage("com.byd.assistanting")
+                putExtra("cmd", voiceCmd)
+            }
+            context.sendBroadcast(i2)
+        } catch (e: Exception) {}
+    }
+
     fun dispatchHardwareCommand(context: Context, cmd: String) {
+        triggerBydAssistantCommand(context, cmd)
         context.sendBroadcast(Intent("com.byd.action.HARDWARE_CONTROL").putExtra("command", cmd))
         when {
             cmd.contains("تشغيل التكييف") -> setAcPower(true)

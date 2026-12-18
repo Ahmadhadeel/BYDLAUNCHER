@@ -625,6 +625,9 @@ class MainActivity : Activity(), LocationListener {
 
     override fun onLocationChanged(loc: Location) {
         currentSpeed = (loc.speed * 3.6).toInt()
+        if (currentSpeed > 1 && currentGear != "D" && currentGear != "R") {
+            applyGearChange("D")
+        }
         speedDial.speedVal = currentSpeed; speedDial.invalidate()
         if (lastLoc != null && currentSpeed > 2) {
             tripKm += (lastLoc!!.distanceTo(loc) / 1000.0)
