@@ -3,8 +3,12 @@
 <head>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
 <style>
-  body { margin:0; overflow:hidden; background: url("city_skyline.jpg") center center / cover no-repeat, #040b1a; }
-  canvas { display:block; width:100vw; height:100vh; }
+  body {
+    margin: 0;
+    overflow: hidden;
+    background: url('real_highway.jpg') center bottom / cover no-repeat, #040b1a;
+  }
+  canvas { display: block; width: 100vw; height: 100vh; }
 </style>
 <script src="three.min.js"></script>
 <script src="OrbitControls.js"></script>
@@ -13,61 +17,48 @@
 <body>
 <script>
 const scene = new THREE.Scene();
-
-
-const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 120);
-camera.position.set(0, 1.85, -4.6);
+const camera = new THREE.PerspectiveCamera(38, window.innerWidth / window.innerHeight, 0.1, 100);
+camera.position.set(0, 1.55, -4.6);
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.5;
+renderer.toneMappingExposure = 1.55;
 document.body.appendChild(renderer.domElement);
 
 const controls = new THREE.OrbitControls(camera, renderer.domElement);
-controls.target.set(0, 0.75, 2.0);
+controls.target.set(0, 0.45, 0.5);
 controls.enableDamping = true;
 controls.enablePan = false;
 controls.minPolarAngle = 0.25;
-controls.maxPolarAngle = Math.PI / 2 - 0.03;
+controls.maxPolarAngle = Math.PI / 2 - 0.04;
 controls.minDistance = 3.2;
-controls.maxDistance = 8.5;
+controls.maxDistance = 8.0;
 
-scene.add(new THREE.HemisphereLight(0x7dd3fc, 0x0f172a, 1.9));
-const dirLight = new THREE.DirectionalLight(0xe0f2fe, 2.4);
-dirLight.position.set(3, 8, -5);
+scene.add(new THREE.HemisphereLight(0xe0f2fe, 0x1e293b, 2.0));
+const dirLight = new THREE.DirectionalLight(0xffffff, 2.5);
+dirLight.position.set(4, 9, -4);
 scene.add(dirLight);
 
-// 1. الطريق السريع المضيء بأشرطة النيون الزرقاء والبيضاء (مطابق للصورة)
-const roadGeo = new THREE.PlaneGeometry(7.2, 80);
-roadGeo.rotateX(-Math.PI / 2);
-const roadMat = new THREE.MeshStandardMaterial({ color: 0x071326, roughness: 0.2, metalness: 0.8 });
-const road = new THREE.Mesh(roadGeo, roadMat);
-road.position.z = 25;
-scene.add(road);
+// ظل اتصال ناعم يثبت السيارة فوق الشارع الحقيقي في الصورة
+const sc = document.createElement('canvas');
+sc.width = 256; sc.height = 256;
+const ctx = sc.getContext('2d');
+const g = ctx.createRadialGradient(128, 128, 22, 128, 128, 118);
+g.addColorStop(0, 'rgba(0,0,0,0.88)');
+g.addColorStop(0.55, 'rgba(0,0,0,0.45)');
+g.addColorStop(1, 'rgba(0,0,0,0)');
+ctx.fillStyle = g; ctx.fillRect(0, 0, 256, 256);
+const shadowMesh = new THREE.Mesh(
+  new THREE.PlaneGeometry(2.3, 3.8),
+  new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(sc), transparent: true, depthWrite: false })
+);
+shadowMesh.rotation.x = -Math.PI / 2;
+shadowMesh.position.set(0, -0.34, 0.3);
+scene.add(shadowMesh);
 
-// خطوط النيون على جانبي الطريق
-const railMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
-[-3.3, 3.3].forEach(x => {
-  const rail = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.06, 80), railMat);
-  rail.position.set(x, 0.03, 25);
-  scene.add(rail);
-});
-
-// خطوط الطريق المتقطعة المتحركة
-const dashes = [];
-const dashMat = new THREE.MeshBasicMaterial({ color: 0xbae6fd });
-for (let i = 0; i < 18; i++) {
-  const d = new THREE.Mesh(new THREE.PlaneGeometry(0.14, 1.6), dashMat);
-  d.rotation.x = -Math.PI / 2;
-  d.position.set(0, 0.01, -4 + i * 4.2);
-  scene.add(d);
-  dashes.push(d);
-}
-
-// 3. مجسم سيارتك 2024 BYD Song Plus البيضاء في منتصف الطريق من الخلف
-let carModel = null, lightMaterials = [], glassMaterials = [], carSpeed = 0;
+let carModel = null, lightMaterials = [], glassMaterials = [];
 new THREE.GLTFLoader().load('models/car.glb', (gltf) => {
   carModel = gltf.scene;
   const box = new THREE.Box3().setFromObject(carModel);
@@ -75,15 +66,15 @@ new THREE.GLTFLoader().load('models/car.glb', (gltf) => {
   const size = box.getSize(new THREE.Vector3());
   const scale = 3.25 / Math.max(size.x, size.y, size.z);
   carModel.scale.setScalar(scale);
-  carModel.position.set(-center.x * scale, -box.min.y * scale, -center.z * scale + 0.4);
-  carModel.rotation.y = 0; // متجهة للأمام نحو أفق المدينة تماماً مثل الصورة
+  carModel.position.set(-center.x * scale, -box.min.y * scale - 0.35, -center.z * scale + 0.3);
+  carModel.rotation.y = 0;
   carModel.traverse(c => { c.frustumCulled = false; });
   carModel.traverse((child) => {
     if (child.isMesh && child.material) {
       const mName = (child.material.name || "").toLowerCase();
       if (mName.includes("emiss") || mName.includes("tail_light") || mName.includes("hl_map")) {
         lightMaterials.push(child.material);
-        if (child.material.emissive) { child.material.emissive.setHex(0xff1e1e); child.material.emissiveIntensity = 2.2; }
+        if (child.material.emissive) { child.material.emissive.setHex(0xff1e1e); child.material.emissiveIntensity = 2.4; }
       }
       if (mName.includes("glass1") || mName.includes("black_glass")) glassMaterials.push(child.material);
     }
@@ -95,7 +86,6 @@ window.setSunroofState = function(lvl) {
   glassMaterials.forEach(m => { m.transparent = true; m.opacity = lvl === 2 ? 0.05 : (lvl === 1 ? 0.25 : 0.65); m.needsUpdate = true; });
 };
 window.setCarState = function(winOpen, doorsOpen, lightsOn, speed) {
-  carSpeed = speed;
   glassMaterials.forEach(m => { m.transparent = true; m.opacity = winOpen ? 0.08 : 0.45; m.needsUpdate = true; });
   lightMaterials.forEach(m => { if (m.emissive) { m.emissive.setHex(0xff1e1e); m.emissiveIntensity = lightsOn ? 3.5 : 1.8; } });
 };
@@ -108,11 +98,6 @@ window.addEventListener('resize', () => {
 
 function animate() {
   requestAnimationFrame(animate);
-  const spd = 0.06 + (carSpeed * 0.008);
-  dashes.forEach(d => {
-    d.position.z -= spd;
-    if (d.position.z < -6) d.position.z += 75.6;
-  });
   controls.update();
   renderer.render(scene, camera);
 }
