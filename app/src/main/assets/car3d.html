@@ -99,6 +99,9 @@ window.addEventListener('resize', () => {
 
 function animate() {
   requestAnimationFrame(animate);
+  if (carModel) {
+    carModel.position.y = (-0.33) + Math.sin(Date.now() * 0.003) * 0.006;
+  }
   controls.update();
   renderer.render(scene, camera);
 }
