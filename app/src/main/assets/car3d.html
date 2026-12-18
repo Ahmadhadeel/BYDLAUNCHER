@@ -77,6 +77,7 @@ shadowMesh.rotation.x = -Math.PI / 2;
 shadowMesh.rotation.z = -0.26;
 shadowMesh.position.set(-0.85, -0.32, 0.3);
 shadowMesh.visible = false;
+shadowMesh.visible = false;
 scene.add(shadowMesh);
 
 let carModel = null, lightMaterials = [], glassMaterials = [], carSpeed = 0;
@@ -101,6 +102,7 @@ new THREE.GLTFLoader().load('models/car.glb', (gltf) => {
     }
   });
   carModel.visible = false;
+  carModel.visible = false;
   scene.add(carModel);
 });
 
@@ -119,6 +121,20 @@ window.setGearScene = function(gear) {
   }
 };
 
+
+window.setGearScene = function(gear) {
+  const img = document.getElementById('bgImg');
+  if (gear === 'P' || gear === 'N') {
+    img.src = 'showroom_day.jpg';
+    if (carModel) carModel.visible = false;
+    shadowMesh.visible = false;
+  } else {
+    img.src = 'real_highway.jpg';
+    if (carModel) carModel.visible = true;
+    shadowMesh.visible = true;
+  }
+};
+
 window.setDayMode = function(isDay) {
   const img = document.getElementById('bgImg');
   if (isDay) {
@@ -151,6 +167,20 @@ window.setGearScene = function(gear) {
   }
 };
 
+
+window.setGearScene = function(gear) {
+  const img = document.getElementById('bgImg');
+  if (gear === 'P' || gear === 'N') {
+    img.src = 'showroom_day.jpg';
+    if (carModel) carModel.visible = false;
+    shadowMesh.visible = false;
+  } else {
+    img.src = 'real_highway.jpg';
+    if (carModel) carModel.visible = true;
+    shadowMesh.visible = true;
+  }
+};
+
 window.setDayMode = function(isDay) {
   const img = document.getElementById('bgImg');
   if (isDay) {
@@ -168,6 +198,20 @@ window.setDayMode = function(isDay) {
   }
 };
 
+
+
+window.setGearScene = function(gear) {
+  const img = document.getElementById('bgImg');
+  if (gear === 'P' || gear === 'N') {
+    img.src = 'showroom_day.jpg';
+    if (carModel) carModel.visible = false;
+    shadowMesh.visible = false;
+  } else {
+    img.src = 'real_highway.jpg';
+    if (carModel) carModel.visible = true;
+    shadowMesh.visible = true;
+  }
+};
 
 
 window.setGearScene = function(gear) {
