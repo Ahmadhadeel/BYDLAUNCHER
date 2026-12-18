@@ -18,7 +18,7 @@
 <script>
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(34, window.innerWidth / window.innerHeight, 0.1, 100);
-camera.position.set(-0.45, 1.35, -5.2);
+camera.position.set(-0.25, 1.35, -5.2);
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
 renderer.setSize(window.innerWidth, window.innerHeight);
@@ -28,7 +28,7 @@ renderer.toneMappingExposure = 1.55;
 document.body.appendChild(renderer.domElement);
 
 const controls = new THREE.OrbitControls(camera, renderer.domElement);
-controls.target.set(0.08, 0.48, 0.4);
+controls.target.set(-0.08, 0.48, 0.4);
 controls.enableDamping = true;
 controls.enablePan = false;
 controls.minPolarAngle = 0.25;
@@ -55,8 +55,8 @@ const shadowMesh = new THREE.Mesh(
   new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(sc), transparent: true, depthWrite: false })
 );
 shadowMesh.rotation.x = -Math.PI / 2;
-shadowMesh.rotation.z = -0.24;
-shadowMesh.position.set(0.08, -0.32, 0.3);
+shadowMesh.rotation.z = -0.14;
+shadowMesh.position.set(-0.08, -0.32, 0.3);
 scene.add(shadowMesh);
 
 let carModel = null, lightMaterials = [], glassMaterials = [];
@@ -67,8 +67,8 @@ new THREE.GLTFLoader().load('models/car.glb', (gltf) => {
   const size = box.getSize(new THREE.Vector3());
   const scale = 2.95 / Math.max(size.x, size.y, size.z);
   carModel.scale.setScalar(scale);
-  carModel.position.set(-center.x * scale + 0.08, -box.min.y * scale - 0.33, -center.z * scale + 0.3);
-  carModel.rotation.y = -0.24; // محاذاة زاوية السيارة مع ميلان الطريق الحقيقي نحو الأبراج
+  carModel.position.set(-center.x * scale - 0.08, -box.min.y * scale - 0.33, -center.z * scale + 0.3);
+  carModel.rotation.y = -0.14; // محاذاة زاوية السيارة مع ميلان الطريق الحقيقي نحو الأبراج
   carModel.traverse(c => { c.frustumCulled = false; });
   carModel.traverse((child) => {
     if (child.isMesh && child.material) {
