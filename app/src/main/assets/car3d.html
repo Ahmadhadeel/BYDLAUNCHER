@@ -17,8 +17,8 @@
 <body>
 <script>
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(38, window.innerWidth / window.innerHeight, 0.1, 100);
-camera.position.set(0, 1.50, -4.5);
+const camera = new THREE.PerspectiveCamera(36, window.innerWidth / window.innerHeight, 0.1, 100);
+camera.position.set(0, 1.45, -5.0);
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
 renderer.setSize(window.innerWidth, window.innerHeight);
@@ -28,12 +28,12 @@ renderer.toneMappingExposure = 1.55;
 document.body.appendChild(renderer.domElement);
 
 const controls = new THREE.OrbitControls(camera, renderer.domElement);
-controls.target.set(0, 0.45, 0.4);
+controls.target.set(0, 0.58, 0.3);
 controls.enableDamping = true;
 controls.enablePan = false;
 controls.minPolarAngle = 0.25;
 controls.maxPolarAngle = Math.PI / 2 - 0.04;
-controls.minDistance = 3.2;
+controls.minDistance = 3.4;
 controls.maxDistance = 8.0;
 
 scene.add(new THREE.HemisphereLight(0xe0f2fe, 0x1e293b, 2.0));
@@ -41,9 +41,8 @@ const dirLight = new THREE.DirectionalLight(0xffffff, 2.5);
 dirLight.position.set(4, 9, -4);
 scene.add(dirLight);
 
-// 1. خطوط الشارع المتحركة فوق الأسفلت الحقيقي لإعطاء إحساس الحركة المستمرة
 const dashes = [];
-const dashMat = new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.75 });
+const dashMat = new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.7 });
 for (let i = 0; i < 14; i++) {
   const d = new THREE.Mesh(new THREE.PlaneGeometry(0.14, 1.4), dashMat);
   d.rotation.x = -Math.PI / 2;
@@ -52,7 +51,6 @@ for (let i = 0; i < 14; i++) {
   dashes.push(d);
 }
 
-// ظل اتصال ناعم يثبت السيارة في منتصف الشارع
 const sc = document.createElement('canvas');
 sc.width = 256; sc.height = 256;
 const ctx = sc.getContext('2d');
@@ -69,20 +67,17 @@ shadowMesh.rotation.x = -Math.PI / 2;
 shadowMesh.position.set(0, -0.34, 0.3);
 scene.add(shadowMesh);
 
-// 2. تحميل السيارة وتوسيطها بدقة + إنشاء محور دوران حقيقي لكل عجلة في مكانها
-let carModel = null, lightMaterials = [], glassMaterials = [], wheelPivots = [], carSpeed = 0;
+let carModel = null, lightMaterials = [], glassMaterials = [], carSpeed = 0;
 new THREE.GLTFLoader().load('models/car.glb', (gltf) => {
   carModel = gltf.scene;
   const box = new THREE.Box3().setFromObject(carModel);
   const center = box.getCenter(new THREE.Vector3());
   const size = box.getSize(new THREE.Vector3());
-  const scale = 3.25 / Math.max(size.x, size.y, size.z);
+  const scale = 3.15 / Math.max(size.x, size.y, size.z);
   carModel.scale.setScalar(scale);
   carModel.position.set(-center.x * scale, -box.min.y * scale - 0.35, -center.z * scale + 0.3);
   carModel.rotation.y = 0;
   carModel.traverse(c => { c.frustumCulled = false; });
-
-  const rawWheels = [];
   carModel.traverse((child) => {
     if (child.isMesh && child.material) {
       const mName = (child.material.name || "").toLowerCase();
@@ -92,26 +87,7 @@ new THREE.GLTFLoader().load('models/car.glb', (gltf) => {
       }
       if (mName.includes("glass1") || mName.includes("black_glass")) glassMaterials.push(child.material);
     }
-    const nLow = (child.name || "").toLowerCase();
-    if (child.isMesh && (nLow.includes("wheel") || nLow.includes("tyre") || nLow.includes("tire") || nLow.includes("rim"))) {
-      rawWheels.push(child);
-    }
   });
-
-  // وضع كل عجلة داخل Pivot في مركزها الهندسي الحقيقي لتدور في مكانها دون أن تتحرك من مكانها
-  rawWheels.forEach(wMesh => {
-    const wBox = new THREE.Box3().setFromObject(wMesh);
-    const wCenter = wBox.getCenter(new THREE.Vector3());
-    const parent = wMesh.parent;
-    const pivot = new THREE.Group();
-    parent.worldToLocal(wCenter);
-    pivot.position.copy(wCenter);
-    parent.add(pivot);
-    wMesh.position.sub(wCenter);
-    pivot.add(wMesh);
-    wheelPivots.push(pivot);
-  });
-
   scene.add(carModel);
 });
 
@@ -132,15 +108,11 @@ window.addEventListener('resize', () => {
 
 function animate() {
   requestAnimationFrame(animate);
-  // حركة الشارع والعجلات المستمرة بانسيابية (تتسارع مع سرعة السيارة)
   const roadSpeed = 0.09 + (carSpeed * 0.008);
   dashes.forEach(d => {
     d.position.z -= roadSpeed;
     if (d.position.z < -6) d.position.z += 53.2;
   });
-  const wheelSpin = 0.06 + (carSpeed * 0.005);
-  wheelPivots.forEach(p => { p.rotation.x += wheelSpin; });
-
   controls.update();
   renderer.render(scene, camera);
 }
