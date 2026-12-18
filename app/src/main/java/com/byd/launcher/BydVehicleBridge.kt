@@ -92,4 +92,9 @@ object BydVehicleBridge {
             cmd.contains("إغلاق جميع النوافذ") -> setAllWindows(false)
         }
     }
+
+    fun setDoorLock(unlock: Boolean) {
+        try { bodyDev?.javaClass?.getMethod("setDoorLockState", Int::class.javaPrimitiveType)?.invoke(bodyDev, if (unlock) 0 else 1) } catch (e: Exception) {}
+        appCtx?.sendBroadcast(Intent("com.byd.bodywork.ACTION_LOCK").putExtra("unlock", unlock))
+    }
 }
