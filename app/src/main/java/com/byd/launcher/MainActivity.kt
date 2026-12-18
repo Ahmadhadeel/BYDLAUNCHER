@@ -628,8 +628,6 @@ class MainActivity : Activity(), LocationListener {
                 tripTimeText.text = String.format(Locale.ENGLISH, "%02d:%02d", mins / 60, mins % 60)
                 val realG = BydVehicleBridge.getCurrentGear(this@MainActivity)
                 if (realG.isNotEmpty() && realG != currentGear) applyGearChange(realG)
-                val realG = BydVehicleBridge.getCurrentGear(this@MainActivity)
-                if (realG.isNotEmpty() && realG != currentGear) applyGearChange(realG)
                 handler.postDelayed(this, 1000)
             }
         })
