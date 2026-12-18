@@ -367,22 +367,6 @@ class MainActivity : Activity(), LocationListener {
     }
 
 
-    private fun applyGearChange(g: String) {
-        if (currentGear == g) return
-        currentGear = g
-        gearViews.forEach { (k, tv) ->
-            tv.text = if (k == g) "[ $k ]" else k
-            tv.setTextColor(if (k == g) Color.parseColor("#38BDF8") else Color.parseColor("#CBD5E1"))
-        }
-        if (g == "R") {
-            speak("وضع الرجوع للخلف، فتح الكاميرا")
-            val camIntent = packageManager.getLaunchIntentForPackage("com.byd.avc") ?: packageManager.getLaunchIntentForPackage("com.byd.avm")
-            if (camIntent != null) startActivity(camIntent) else sendBroadcast(Intent("com.byd.action.OPEN_CAMERA_360"))
-        } else {
-            carWeb.evaluateJavascript("setGearScene('$g');", null)
-        }
-    }
-
     private fun glassBg(fill: String, stroke: String, r: Float) = GradientDrawable().apply { shape = GradientDrawable.RECTANGLE; cornerRadius = r; setColor(Color.parseColor(fill)); setStroke(2, Color.parseColor(stroke)) }
     private fun dockPill(t: String, active: Boolean, fn: () -> Unit) = TextView(this).apply {
         text = t; textSize = 11.5f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD; setPadding(14, 8, 14, 8)
