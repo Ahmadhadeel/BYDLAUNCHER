@@ -1,0 +1,60 @@
+package com.byd.launcher
+
+import android.Manifest
+import android.app.Activity
+import android.app.AlertDialog
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.*
+import android.graphics.drawable.GradientDrawable
+import android.location.Location
+import android.location.LocationListener
+import android.location.LocationManager
+import android.media.AudioManager
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.speech.tts.TextToSpeech
+import android.view.*
+import android.webkit.*
+import android.widget.*
+import androidx.webkit.WebViewAssetLoader
+import org.json.JSONObject
+import java.text.SimpleDateFormat
+import java.util.*
+import kotlin.math.min
+
+class SpeedCircleView(context: Context) : View(context) {
+    var speedVal = 0
+    private val outerRing = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 3f; color = Color.argb(90, 255, 255, 255) }
+    private val innerGlow = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL; color = Color.argb(45, 56, 189, 248) }
+    private val numPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; textAlign = Paint.Align.CENTER; typeface = Typeface.DEFAULT_BOLD }
+    private val unitPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#CBD5E1"); textAlign = Paint.Align.CENTER }
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        val s = min(width, height).toFloat(); if (s <= 0) return
+        val cx = width / 2f; val cy = height / 2f; val r = s * 0.44f
+        canvas.drawCircle(cx, cy, r, innerGlow)
+        canvas.drawCircle(cx, cy, r, outerRing)
+        numPaint.textSize = s * 0.36f
+        unitPaint.textSize = s * 0.13f
+        canvas.drawText(speedVal.toString(), cx, cy + numPaint.textSize * 0.22f, numPaint)
+        canvas.drawText("km/h", cx, cy + numPaint.textSize * 0.56f, unitPaint)
+    }
+}
+
+class MiniTopCarTpms(context: Context) : View(context) {
+    private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        val w = width.toFloat(); val h = height.toFloat(); if (w <= 0 || h <= 0) return
+        val cx = w / 2f; val cy = h / 2f; val bw = w * 0.34f; val bh = h * 0.42f
+        p.color = Color.WHITE
+        canvas.drawRoundRect(RectF(cx - bw, cy - bh, cx + bw, cy + bh), 16f, 16f, p)
+        p.color = Color.parseColor("#0F172A")
+        canvas.drawRoundRect(RectF(cx - bw * 0.72f, cy - bh * 0.45f, cx + bw * 0.72f, cy + bh * 0.65f), 10f, 10f, p)
+    }
+}

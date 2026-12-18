@@ -1,0 +1,112 @@
+        val centerCol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL; layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.48f).apply { setMargins(10, 0, 10, 0) } }
+
+        val winPanel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; background = glassBg("#660F172A", "#44FFFFFF", 20f); setPadding(10, 8, 10, 8)
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(0, 0, 0, 8) }
+        }
+        val winBtnsRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+        listOf("FL 0%", "FR 0%", "RL 0%", "RR 0%", "SHADE").forEachIndexed { idx, lbl ->
+            winBtnsRow.addView(TextView(this).apply {
+                text = lbl; textSize = 10f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER
+                background = glassBg("#551E3A5F", "#55FFFFFF", 12f); setPadding(10, 8, 10, 8)
+                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(3, 0, 3, 0) }
+                setOnClickListener {
+                    if (idx == 4) { BydVehicleBridge.setSunroofLevel(2); carWeb.evaluateJavascript("setSunroofState(2);", null); speak("فتح الستارة البانورامية") }
+                    else { BydVehicleBridge.setAllWindows(true); carWeb.evaluateJavascript("setCarState(true, false, true, $currentSpeed);", null); speak("فتح النوافذ") }
+                }
+            })
+        }
+        winPanel.addView(winBtnsRow)
+        winPanel.addView(TextView(this).apply { text = "Hold a window button to open"; textSize = 9.5f; setTextColor(Color.parseColor("#CBD5E1")); setPadding(0, 4, 0, 0) })
+        centerCol.addView(winPanel)
+
+        val navDock = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; background = glassBg("#771E3A5F", "#66FFFFFF", 24f); setPadding(12, 8, 12, 8)
+        }
+        navDock.addView(dockPill("🚘 Vehicle", true) { speak("لوحة تحكم المركبة") })
+        navDock.addView(dockPill("🧭 Navigation", false) { try { startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("geo:0,0?q="))) } catch (e: Exception) {} })
+        navDock.addView(dockPill("⚙️ Settings", false) { openInstalledAppsDialog() })
+        centerCol.addView(navDock)
+
+        val rightCol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.24f) }
+        val tripCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; background = glassBg("#661E3A5F", "#44FFFFFF", 22f); setPadding(12, 10, 12, 10)
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
+        }
+        tripCard.addView(TextView(this).apply { text = "📊 Trip Tracking"; textSize = 12f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD })
+        tripDistText = TextView(this).apply { text = "Distance: 0.00 km"; textSize = 11f; setTextColor(Color.WHITE); setPadding(0, 10, 0, 4) }
+        tripTimeText = TextView(this).apply { text = "Time: 00:00"; textSize = 11f; setTextColor(Color.parseColor("#CBD5E1")); setPadding(0, 0, 0, 10) }
+        tripCard.addView(tripDistText); tripCard.addView(tripTimeText)
+        tripCard.addView(TextView(this).apply { text = "Avg Speed: -- km/h\nEnergy: 14.2 kWh\nSOC: ${BydVehicleBridge.getBatterySoc()}%"; textSize = 10.5f; setTextColor(Color.parseColor("#CBD5E1")) })
+        tripCard.addView(View(this).apply { layoutParams = LinearLayout.LayoutParams(1, 0, 1f) })
+
+        val lockRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.END }
+        lockRow.addView(TextView(this).apply {
+            text = "🔒"; textSize = 16f; background = glassBg("#660F172A", "#55FFFFFF", 14f); setPadding(12, 8, 12, 8)
+            setOnClickListener { doorsLocked = !doorsLocked; BydVehicleBridge.setDoorLock(!doorsLocked); speak(if (doorsLocked) "تم قفل الأبواب" else "تم فتح قفل الأبواب") }
+        })
+        tripCard.addView(lockRow)
+        rightCol.addView(tripCard)
+
+        bodyRow.addView(leftCol); bodyRow.addView(centerCol); bodyRow.addView(rightCol)
+        mainLayer.addView(bodyRow)
+
+        val bottomAcBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; setPadding(0, 6, 0, 0) }
+        val tempLbl = TextView(this).apply { text = "  $cabinTemp°C  "; textSize = 15f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD }
+        bottomAcBar.addView(acStepBtn("❮") { cabinTemp = (cabinTemp - 1).coerceAtLeast(16); tempLbl.text = "  $cabinTemp°C  "; BydVehicleBridge.setAcTemperature(cabinTemp); speak("الحرارة $cabinTemp") })
+        bottomAcBar.addView(tempLbl)
+        bottomAcBar.addView(acStepBtn("❯") { cabinTemp = (cabinTemp + 1).coerceAtMost(30); tempLbl.text = "  $cabinTemp°C  "; BydVehicleBridge.setAcTemperature(cabinTemp); speak("الحرارة $cabinTemp") })
+        mainLayer.addView(bottomAcBar)
+
+        root.addView(mainLayer)
+        setContentView(root)
+        startClock(); setupGPS()
+    }
+
+    private fun glassBg(fill: String, stroke: String, r: Float) = GradientDrawable().apply { shape = GradientDrawable.RECTANGLE; cornerRadius = r; setColor(Color.parseColor(fill)); setStroke(2, Color.parseColor(stroke)) }
+    private fun dockPill(t: String, active: Boolean, fn: () -> Unit) = TextView(this).apply {
+        text = t; textSize = 11.5f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD; setPadding(14, 8, 14, 8)
+        background = glassBg(if (active) "#8838BDF8" else "#00000000", "#00000000", 18f)
+        setOnClickListener { fn() }
+    }
+    private fun acStepBtn(t: String, fn: () -> Unit) = TextView(this).apply { text = t; textSize = 15f; setTextColor(Color.WHITE); setPadding(16, 4, 16, 4); setOnClickListener { fn() } }
+    private fun speak(m: String) { tts?.speak(m, TextToSpeech.QUEUE_FLUSH, null, null) }
+
+    private fun openInstalledAppsDialog() {
+        val pm = packageManager
+        val apps = pm.queryIntentActivities(Intent(Intent.ACTION_MAIN, null).apply { addCategory(Intent.CATEGORY_LAUNCHER) }, 0).filter { it.activityInfo.packageName != packageName }.sortedBy { it.loadLabel(pm).toString() }
+        val names = apps.map { it.loadLabel(pm).toString() }.toTypedArray()
+        AlertDialog.Builder(this).setTitle("التطبيقات المثبتة").setItems(names) { _, w -> pm.getLaunchIntentForPackage(apps[w].activityInfo.packageName)?.let { startActivity(it) } }.show()
+    }
+
+    private fun startClock() {
+        val tf = SimpleDateFormat("h:mm a", Locale.ENGLISH)
+        handler.post(object : Runnable {
+            override fun run() {
+                clockText.text = tf.format(Date())
+                val mins = ((System.currentTimeMillis() - startTimeMs) / 60000).toInt()
+                tripTimeText.text = String.format(Locale.ENGLISH, "Time: %02d:%02d", mins / 60, mins % 60)
+                handler.postDelayed(this, 1000)
+            }
+        })
+    }
+
+    private fun setupGPS() {
+        if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) { requestPermissions(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION), 101); return }
+        val lm = getSystemService(Context.LOCATION_SERVICE) as LocationManager
+        try { lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 500L, 0f, this) } catch (e: Exception) {}
+    }
+
+    override fun onLocationChanged(loc: Location) {
+        currentSpeed = (loc.speed * 3.6).toInt()
+        speedDial.speedVal = currentSpeed; speedDial.invalidate()
+        if (lastLoc != null && currentSpeed > 2) {
+            tripKm += (lastLoc!!.distanceTo(loc) / 1000.0)
+            tripDistText.text = String.format(Locale.ENGLISH, "Distance: %.2f km", tripKm)
+        }
+        lastLoc = loc
+        carWeb.evaluateJavascript("setCarState(false, false, true, $currentSpeed);", null)
+    }
+
+    override fun onBackPressed() {}
+}

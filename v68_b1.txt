@@ -1,0 +1,95 @@
+class MainActivity : Activity(), LocationListener {
+    private lateinit var carWeb: WebView
+    private lateinit var clockText: TextView
+    private lateinit var speedDial: SpeedCircleView
+    private lateinit var tripDistText: TextView
+    private lateinit var tripTimeText: TextView
+    private var tts: TextToSpeech? = null
+    private val handler = Handler(Looper.getMainLooper())
+    private var currentSpeed = 0; private var tripKm = 0.0; private var lastLoc: Location? = null
+    private var startTimeMs = System.currentTimeMillis(); private var cabinTemp = 24; private var doorsLocked = true
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        window.decorView.systemUiVisibility = (View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY)
+        BydVehicleBridge.init(this)
+        tts = TextToSpeech(this) { if (it == TextToSpeech.SUCCESS) tts?.language = Locale("ar") }
+
+        val root = FrameLayout(this)
+        val assetLoader = WebViewAssetLoader.Builder().addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this)).build()
+
+        carWeb = WebView(this).apply {
+            layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+            settings.javaScriptEnabled = true; settings.domStorageEnabled = true
+            webViewClient = object : WebViewClient() {
+                override fun shouldInterceptRequest(v: WebView, req: WebResourceRequest) = assetLoader.shouldInterceptRequest(req.url)
+            }
+            loadUrl("https://" + "appassets.androidplatform.net" + "/assets/car3d.html")
+        }
+        root.addView(carWeb)
+
+        val mainLayer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; setPadding(18, 10, 18, 10)
+            layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+        }
+
+        val topBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(8, 0, 8, 6) }
+        clockText = TextView(this).apply { text = "7:15 AM"; textSize = 15f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD }
+        val btLabel = TextView(this).apply {
+            text = "   🎵 Bluetooth"; textSize = 13f; setTextColor(Color.parseColor("#E2E8F0")); typeface = Typeface.DEFAULT_BOLD
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        val sysIcons = TextView(this).apply {
+            text = if (BydVehicleBridge.isRealBydCar) "🟢 CAN-BUS   ᛒ   📶   👤" else "🔵 READY   ᛒ   📶   👤"
+            textSize = 12f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD
+        }
+        topBar.addView(clockText); topBar.addView(btLabel); topBar.addView(sysIcons)
+        mainLayer.addView(topBar)
+
+        val bodyRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f) }
+
+        val leftCol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.28f) }
+
+        val statusCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; background = glassBg("#661E3A5F", "#44FFFFFF", 22f); setPadding(12, 8, 12, 8)
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1.35f).apply { setMargins(0, 0, 0, 6) }
+        }
+        val stHead = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        stHead.addView(TextView(this).apply { text = "🚘 Status"; textSize = 12f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD; layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f) })
+        stHead.addView(TextView(this).apply { text = "❄️ 7°C"; textSize = 11f; setTextColor(Color.WHITE); background = glassBg("#440F172A", "#44FFFFFF", 12f); setPadding(8, 2, 8, 2) })
+        statusCard.addView(stHead)
+
+        speedDial = SpeedCircleView(this).apply { layoutParams = LinearLayout.LayoutParams(135, 135).apply { gravity = Gravity.CENTER } }
+        statusCard.addView(speedDial)
+        statusCard.addView(TextView(this).apply { text = "P   R   N   [ D ]"; textSize = 12f; setTextColor(Color.parseColor("#38BDF8")); typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER })
+        statusCard.addView(TextView(this).apply { text = "⛽ Range: ${BydVehicleBridge.getEvRangeKm()}.0 km\n🔋 Battery: ${BydVehicleBridge.getBatterySoc()}%   |   Fuel: --"; textSize = 10.5f; setTextColor(Color.WHITE); setPadding(0, 4, 0, 0) })
+        leftCol.addView(statusCard)
+
+        val tpmsCard = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; background = glassBg("#661E3A5F", "#44FFFFFF", 22f); setPadding(10, 6, 10, 6)
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 0.72f).apply { setMargins(0, 0, 0, 6) }
+        }
+        tpmsCard.addView(TextView(this).apply { text = "FL  2.3 bar\n\nRL  2.0 bar"; textSize = 10.5f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD })
+        tpmsCard.addView(MiniTopCarTpms(this).apply { layoutParams = LinearLayout.LayoutParams(54, 78).apply { setMargins(12, 0, 12, 0) } })
+        tpmsCard.addView(TextView(this).apply { text = "2.4 bar  FR\n\n2.4 bar  RR"; textSize = 10.5f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD })
+        leftCol.addView(tpmsCard)
+
+        val mediaCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; background = glassBg("#7738BDF8", "#66FFFFFF", 22f); setPadding(10, 6, 10, 6)
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 0.75f).apply { setMargins(0, 0, 0, 6) }
+        }
+        mediaCard.addView(TextView(this).apply { text = "Not Provided\nUnknown singer"; textSize = 11f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER })
+        val mBtns = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; setPadding(0, 6, 0, 0) }
+        listOf(KeyEvent.KEYCODE_MEDIA_PREVIOUS to "⏮", KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE to "⏸", KeyEvent.KEYCODE_MEDIA_NEXT to "⏭").forEach { (code, ico) ->
+            mBtns.addView(TextView(this).apply {
+                text = ico; textSize = 15f; setTextColor(Color.WHITE); gravity = Gravity.CENTER; setPadding(14, 4, 14, 4)
+                setOnClickListener { val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager; val t = SystemClock.uptimeMillis(); am.dispatchMediaKeyEvent(KeyEvent(t, t, KeyEvent.ACTION_DOWN, code, 0)); am.dispatchMediaKeyEvent(KeyEvent(t, t, KeyEvent.ACTION_UP, code, 0)) }
+            })
+        }
+        mediaCard.addView(mBtns); leftCol.addView(mediaCard)
+
+        val toolsRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        toolsRow.addView(TextView(this).apply { text = "⊞ Tools"; textSize = 11f; setTextColor(Color.WHITE); background = glassBg("#661E3A5F", "#44FFFFFF", 14f); setPadding(12, 8, 12, 8); setOnClickListener { openInstalledAppsDialog() } })
+        toolsRow.addView(View(this).apply { layoutParams = LinearLayout.LayoutParams(0, 1, 1f) })
+        toolsRow.addView(TextView(this).apply { text = "+ Add"; textSize = 11f; setTextColor(Color.WHITE); background = glassBg("#661E3A5F", "#44FFFFFF", 14f); setPadding(12, 8, 12, 8); setOnClickListener { openInstalledAppsDialog() } })
+        leftCol.addView(toolsRow)
